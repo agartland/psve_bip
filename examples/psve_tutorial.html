@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.33">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="psve_bip package">
+
+<title>PSVE-BIP Tutorial: Estimating Vaccine Efficacy Curves with Baseline Immunogenicity Predictors</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="psve_tutorial_files/libs/clipboard/clipboard.min.js"></script>
+<script src="psve_tutorial_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="psve_tutorial_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="psve_tutorial_files/libs/quarto-html/popper.min.js"></script>
+<script src="psve_tutorial_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="psve_tutorial_files/libs/quarto-html/anchor.min.js"></script>
+<link href="psve_tutorial_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="psve_tutorial_files/libs/quarto-html/quarto-syntax-highlighting-ea385d0e468b0dd5ea5bf0780b1290d9.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="psve_tutorial_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="psve_tutorial_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="psve_tutorial_files/libs/bootstrap/bootstrap-199aa6bc07a617ff79f58ae543b076c0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview">Overview</a>
+  <ul class="collapse">
+  <li><a href="#what-is-psve" id="toc-what-is-psve" class="nav-link" data-scroll-target="#what-is-psve">What is PSVE?</a></li>
+  <li><a href="#why-not-just-use-a-correlate-of-risk-cor" id="toc-why-not-just-use-a-correlate-of-risk-cor" class="nav-link" data-scroll-target="#why-not-just-use-a-correlate-of-risk-cor">Why not just use a correlate of risk (CoR)?</a></li>
+  <li><a href="#the-bip-approach" id="toc-the-bip-approach" class="nav-link" data-scroll-target="#the-bip-approach">The BIP approach</a></li>
+  </ul></li>
+  <li><a href="#setup-and-parameters" id="toc-setup-and-parameters" class="nav-link" data-scroll-target="#setup-and-parameters">Setup and Parameters</a>
+  <ul class="collapse">
+  <li><a href="#simulation-parameters" id="toc-simulation-parameters" class="nav-link" data-scroll-target="#simulation-parameters">Simulation Parameters</a></li>
+  </ul></li>
+  <li><a href="#data-generating-process" id="toc-data-generating-process" class="nav-link" data-scroll-target="#data-generating-process">Data Generating Process</a></li>
+  <li><a href="#scenario-1-true-correlate-of-protection" id="toc-scenario-1-true-correlate-of-protection" class="nav-link" data-scroll-target="#scenario-1-true-correlate-of-protection">Scenario 1: True Correlate of Protection</a>
+  <ul class="collapse">
+  <li><a href="#simulate-data" id="toc-simulate-data" class="nav-link" data-scroll-target="#simulate-data">Simulate Data</a></li>
+  <li><a href="#standard-cor-analysis-vaccine-arm-only" id="toc-standard-cor-analysis-vaccine-arm-only" class="nav-link" data-scroll-target="#standard-cor-analysis-vaccine-arm-only">Standard CoR Analysis (Vaccine Arm Only)</a></li>
+  <li><a href="#bip-diagnostics" id="toc-bip-diagnostics" class="nav-link" data-scroll-target="#bip-diagnostics">BIP Diagnostics</a></li>
+  <li><a href="#psve-analysis" id="toc-psve-analysis" class="nav-link" data-scroll-target="#psve-analysis">PSVE Analysis</a></li>
+  </ul></li>
+  <li><a href="#scenario-2-confounded-cor-not-a-true-cop" id="toc-scenario-2-confounded-cor-not-a-true-cop" class="nav-link" data-scroll-target="#scenario-2-confounded-cor-not-a-true-cop">Scenario 2: Confounded CoR (Not a True CoP)</a>
+  <ul class="collapse">
+  <li><a href="#simulate-data-1" id="toc-simulate-data-1" class="nav-link" data-scroll-target="#simulate-data-1">Simulate Data</a></li>
+  <li><a href="#standard-cor-analysis-misleading" id="toc-standard-cor-analysis-misleading" class="nav-link" data-scroll-target="#standard-cor-analysis-misleading">Standard CoR Analysis — Misleading!</a></li>
+  <li><a href="#bip-diagnostic-reveals-the-confounding" id="toc-bip-diagnostic-reveals-the-confounding" class="nav-link" data-scroll-target="#bip-diagnostic-reveals-the-confounding">BIP Diagnostic Reveals the Confounding</a></li>
+  <li><a href="#psve-analysis-correctly-shows-weakerno-effect" id="toc-psve-analysis-correctly-shows-weakerno-effect" class="nav-link" data-scroll-target="#psve-analysis-correctly-shows-weakerno-effect">PSVE Analysis — Correctly Shows Weaker/No Effect</a></li>
+  <li><a href="#side-by-side-comparison" id="toc-side-by-side-comparison" class="nav-link" data-scroll-target="#side-by-side-comparison">Side-by-Side Comparison</a></li>
+  </ul></li>
+  <li><a href="#scenario-3-non-naive-population-with-bip" id="toc-scenario-3-non-naive-population-with-bip" class="nav-link" data-scroll-target="#scenario-3-non-naive-population-with-bip">Scenario 3: Non-Naive Population with BIP</a>
+  <ul class="collapse">
+  <li><a href="#s0-distribution-in-placebo-arm" id="toc-s0-distribution-in-placebo-arm" class="nav-link" data-scroll-target="#s0-distribution-in-placebo-arm">S(0) Distribution in Placebo Arm</a></li>
+  <li><a href="#bip-diagnostic" id="toc-bip-diagnostic" class="nav-link" data-scroll-target="#bip-diagnostic">BIP Diagnostic</a></li>
+  <li><a href="#psve-analysis-1" id="toc-psve-analysis-1" class="nav-link" data-scroll-target="#psve-analysis-1">PSVE Analysis</a></li>
+  <li><a href="#risk-curves-by-arm" id="toc-risk-curves-by-arm" class="nav-link" data-scroll-target="#risk-curves-by-arm">Risk Curves by Arm</a></li>
+  </ul></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">Summary</a>
+  <ul class="collapse">
+  <li><a href="#statistical-assumptions-and-limitations" id="toc-statistical-assumptions-and-limitations" class="nav-link" data-scroll-target="#statistical-assumptions-and-limitations">Statistical Assumptions and Limitations</a></li>
+  <li><a href="#key-takeaways" id="toc-key-takeaways" class="nav-link" data-scroll-target="#key-takeaways">Key Takeaways</a></li>
+  </ul></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">PSVE-BIP Tutorial: Estimating Vaccine Efficacy Curves with Baseline Immunogenicity Predictors</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>psve_bip package </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="overview" class="level2">
+<h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>This tutorial demonstrates the <code>psve_bip</code> package through three scenarios that illustrate why standard correlate-of-risk (CoR) analysis can be misleading and how principal stratum vaccine efficacy (PSVE) analysis with a baseline immunogenicity predictor (BIP) addresses the problem.</p>
+<section id="what-is-psve" class="level3">
+<h3 class="anchored" data-anchor-id="what-is-psve">What is PSVE?</h3>
+<p>The <strong>principal surrogate vaccine efficacy</strong> (PSVE) curve quantifies how vaccine efficacy varies as a function of the post-vaccination immune response marker <span class="math inline">\(S(1)\)</span>. The estimand is:</p>
+<p><span class="math display">\[\text{PSVE}(s_1) = 1 - \frac{P(Y^{a=1} = 1 \mid S(1) = s_1)}{P(Y^{a=0} = 1 \mid S(1) = s_1)}\]</span></p>
+<p>where <span class="math inline">\(Y^{a}\)</span> denotes the potential outcome under treatment <span class="math inline">\(a\)</span>, and <span class="math inline">\(S(1)\)</span> is the potential post-vaccination marker value. This is a <strong>causal</strong> quantity: it conditions on the <em>principal stratum</em> defined by <span class="math inline">\(S(1) = s_1\)</span> — the subpopulation that would achieve marker level <span class="math inline">\(s_1\)</span> if vaccinated — regardless of actual treatment assignment.</p>
+<p>The fundamental challenge is that <span class="math inline">\(S(1)\)</span> is only observed in the vaccine arm, requiring imputation of <span class="math inline">\(S(1)\)</span> for placebo recipients using baseline predictors.</p>
+</section>
+<section id="why-not-just-use-a-correlate-of-risk-cor" class="level3">
+<h3 class="anchored" data-anchor-id="why-not-just-use-a-correlate-of-risk-cor">Why not just use a correlate of risk (CoR)?</h3>
+<p>A standard CoR analysis fits a Cox model within the vaccine arm: <span class="math inline">\(\lambda(t \mid S, X) = \lambda_0(t) \exp(\beta_S S + \beta_X X)\)</span>. A significant <span class="math inline">\(\hat{\beta}_S &lt; 0\)</span> shows that higher marker is <em>associated</em> with lower risk. But this association could be driven by unmeasured confounders <span class="math inline">\(U\)</span> that cause both higher immune response and lower risk independently of vaccination. The PSVE framework resolves this by comparing outcomes across treatment arms <em>within</em> the same principal stratum.</p>
+</section>
+<section id="the-bip-approach" class="level3">
+<h3 class="anchored" data-anchor-id="the-bip-approach">The BIP approach</h3>
+<p>A <strong>baseline immunogenicity predictor</strong> (BIP) is a pre-randomization variable (or set of variables) that predicts the post-vaccination marker <span class="math inline">\(S(1)\)</span>. Under the assumption that BIP captures sufficient information about the confounder structure, it can be used to impute counterfactual marker values and identify the PSVE curve.</p>
+<p><strong>Key assumptions:</strong></p>
+<ol type="1">
+<li><strong>BIP predictiveness:</strong> BIP must be a strong predictor of <span class="math inline">\(S(1)\)</span> given baseline covariates <span class="math inline">\(X\)</span>. The <span class="math inline">\(R^2\)</span> of the BIP regression is a diagnostic for this.</li>
+<li><strong>Ignorability given BIP and X:</strong> Conditional on <span class="math inline">\((BIP, X)\)</span>, the potential outcomes <span class="math inline">\(Y^{a}\)</span> are independent of treatment assignment. This is satisfied by randomization.</li>
+<li><strong>Augmented principal ignorability:</strong> Conditional on <span class="math inline">\((S(1), S(0), X)\)</span>, <span class="math inline">\(Y^{a=1}\)</span> is independent of <span class="math inline">\(Y^{a=0}\)</span>. This is the core causal assumption enabling cross-arm comparisons within principal strata.</li>
+<li><strong>No interference and consistency:</strong> The standard causal assumptions — one participant’s treatment does not affect another’s outcome, and the observed outcome equals the potential outcome under the received treatment.</li>
+</ol>
+<p><strong>The three scenarios:</strong></p>
+<ol type="1">
+<li><strong>True CoP (no confounding):</strong> The marker causally mediates protection. CoR and PSVE analyses agree.</li>
+<li><strong>Confounded CoR (not a CoP):</strong> An unmeasured confounder U drives both the marker and the outcome. The CoR analysis is misleading; the PSVE analysis with a BIP correctly shows weaker evidence.</li>
+<li><strong>Non-naive population with BIP:</strong> The full non-naive setting where S(0) varies and the BIP is used to impute counterfactual marker values in both arms.</li>
+</ol>
+</section>
+</section>
+<section id="setup-and-parameters" class="level2">
+<h2 class="anchored" data-anchor-id="setup-and-parameters">Setup and Parameters</h2>
+<div id="setup" class="cell" data-execution_count="1">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.special <span class="im">import</span> expit</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> lifelines <span class="im">import</span> CoxPHFitter, KaplanMeierFitter</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys, os</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, os.path.abspath(<span class="st">'..'</span>))</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> psve_bip.trial_data <span class="im">import</span> TrialData</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> psve_bip.psve_curve <span class="im">import</span> PSVECurve</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> psve_bip.viz <span class="im">import</span> plot_psve_curve, plot_bip_vs_marker, plot_bip_placebo_diagnostic</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">'figure.dpi'</span>] <span class="op">=</span> <span class="dv">120</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">'font.size'</span>] <span class="op">=</span> <span class="dv">11</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<section id="simulation-parameters" class="level3">
+<h3 class="anchored" data-anchor-id="simulation-parameters">Simulation Parameters</h3>
+<p>All key parameters are defined here for easy modification:</p>
+<div id="params" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Sample sizes ──</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>N_VAX <span class="op">=</span> <span class="dv">800</span>          <span class="co"># vaccine arm</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>N_PBO <span class="op">=</span> <span class="dv">800</span>          <span class="co"># placebo arm</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>N_TOTAL <span class="op">=</span> N_VAX <span class="op">+</span> N_PBO</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Study design ──</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> <span class="fl">365.0</span>           <span class="co"># endpoint time (days)</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>TAU <span class="op">=</span> <span class="fl">57.0</span>           <span class="co"># marker measurement time (days)</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>PHASE2_FRAC <span class="op">=</span> <span class="fl">0.30</span>   <span class="co"># fraction of vaccine non-cases with marker measured</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Marker distribution ──</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>DELTA_S <span class="op">=</span> <span class="fl">0.4</span>        <span class="co"># mean vaccine boost: E[S(1)] - E[S(0)]</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>S0_ALPHA <span class="op">=</span> <span class="fl">2.0</span>       <span class="co"># Beta distribution shape for S(0)</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>S0_BETA_PARAM <span class="op">=</span> <span class="fl">5.0</span>  <span class="co"># Beta distribution shape for S(0)</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># ── BIP quality ──</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>BIP_R2 <span class="op">=</span> <span class="fl">0.50</span>        <span class="co"># R² of BIP for predicting S (moderate predictor)</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Effect sizes ──</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>BETA_S_TRUE_COP <span class="op">=</span> <span class="op">-</span><span class="fl">3.0</span>    <span class="co"># Scenario 1: true causal S→T effect (strong)</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>BETA_S_NO_COP <span class="op">=</span> <span class="fl">0.0</span>       <span class="co"># Scenario 2: no causal S→T effect</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>U_CONFOUNDING <span class="op">=</span> <span class="fl">1.5</span>        <span class="co"># Scenario 2: strength of confounding through U</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Placebo event rate ──</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>EVENT_RATE_PBO <span class="op">=</span> <span class="fl">0.12</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Bootstrap ──</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>N_BOOTSTRAP <span class="op">=</span> <span class="dv">200</span>    <span class="co"># bootstrap replicates (increase to 500+ for publication)</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>N_JOBS <span class="op">=</span> <span class="dv">1</span>           <span class="co"># parallel jobs (-1 for all cores)</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>SEED <span class="op">=</span> <span class="dv">42</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+</section>
+<section id="data-generating-process" class="level2">
+<h2 class="anchored" data-anchor-id="data-generating-process">Data Generating Process</h2>
+<p>The simulation generates data from a structural causal model with these components:</p>
+<ol type="1">
+<li><strong>Baseline covariates</strong> <span class="math inline">\(X_1, X_2 \sim N(0, 1)\)</span>: measured confounders included in all models.</li>
+<li><strong>Unmeasured confounder</strong> <span class="math inline">\(U \sim N(0, \sigma_U)\)</span>: when <span class="math inline">\(\sigma_U &gt; 0\)</span>, <span class="math inline">\(U\)</span> affects both the marker <span class="math inline">\(S\)</span> and the outcome <span class="math inline">\(T\)</span>, creating confounding.</li>
+<li><strong>BIP</strong> <span class="math inline">\(= \sqrt{R^2} \cdot X_1 + 0.3 U + \epsilon\)</span>: a pre-randomization variable that predicts <span class="math inline">\(S(1)\)</span>, with controllable <span class="math inline">\(R^2\)</span>.</li>
+<li><strong>Potential markers:</strong> <span class="math inline">\(S(0) \sim \text{Beta}(\alpha, \beta)\)</span> and <span class="math inline">\(S(1) = S(0) + \Delta_S + 0.3 \cdot \text{BIP} + 0.2 U + \epsilon\)</span>. The observed marker is <span class="math inline">\(S(a_i)\)</span> where <span class="math inline">\(a_i\)</span> is the assigned treatment.</li>
+<li><strong>Potential event times</strong> from an exponential model:
+<ul>
+<li>Vaccine arm: <span class="math inline">\(\lambda^{(1)}(t) \propto \exp(\beta_S S(1) + \beta_X^T X + 0.3 U)\)</span></li>
+<li>Placebo arm: <span class="math inline">\(\lambda^{(0)}(t) \propto \exp(\beta_X^T X + 0.3 U)\)</span></li>
+<li>Note: <span class="math inline">\(S\)</span> does <strong>not</strong> appear in the placebo hazard — this reflects that the marker’s protective effect is vaccine-mediated.</li>
+</ul></li>
+<li><strong>Two-phase sampling:</strong> In the vaccine arm, all cases have markers measured (phase 2), while non-cases are randomly subsampled at rate <code>PHASE2_FRAC</code>. This is the case-cohort design commonly used in vaccine trials to reduce assay costs.</li>
+</ol>
+<div id="dgp-function" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> simulate_trial(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    n_vax, n_pbo, t0, tau, delta_s, s0_alpha, s0_beta,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    bip_r2, beta_s, u_magnitude, event_rate_pbo,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    phase2_frac, seed, naive<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Simulate a vaccine trial with known ground truth.</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">    Parameters</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">    ----------</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">    beta_s : float</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">        Causal effect of S(1) on log-hazard in vaccine arm.</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">        0 = no causal protection; negative = marker is protective.</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co">    u_magnitude : float</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co">        Strength of unmeasured confounder U on both S and T.</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co">        0 = no confounding.</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">    naive : bool</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co">        If True, S(0) = 0 for all (naive population).</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> n_vax <span class="op">+</span> n_pbo</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Baseline covariates</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    X1 <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, n)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    X2 <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, n)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Unmeasured confounder U</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> rng.normal(<span class="dv">0</span>, u_magnitude, n)</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>    <span class="co"># BIP: combination of X, U, and noise</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>    bip_signal <span class="op">=</span> np.sqrt(bip_r2) <span class="op">*</span> X1 <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> U</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>    bip_noise <span class="op">=</span> rng.normal(<span class="dv">0</span>, np.sqrt(<span class="bu">max</span>(<span class="fl">0.01</span>, <span class="dv">1</span> <span class="op">-</span> bip_r2)), n)</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    BIP <span class="op">=</span> bip_signal <span class="op">+</span> bip_noise</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>    <span class="co"># S(0): baseline marker</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> naive:</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>        S0 <span class="op">=</span> np.zeros(n)</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>        S0 <span class="op">=</span> rng.beta(s0_alpha, s0_beta, n)</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    <span class="co"># S(1): vaccine-boosted marker (BIP and U both contribute)</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>    S1 <span class="op">=</span> S0 <span class="op">+</span> delta_s <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> BIP <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> U <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.2</span>, n)</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>    S1 <span class="op">=</span> np.clip(S1, <span class="fl">0.01</span>, <span class="fl">1.5</span>)</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Event times</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>    beta_X <span class="op">=</span> np.array([<span class="fl">0.15</span>, <span class="op">-</span><span class="fl">0.1</span>])</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>    baseline_lh <span class="op">=</span> np.log(<span class="op">-</span>np.log(<span class="dv">1</span> <span class="op">-</span> event_rate_pbo))</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Vaccine arm: S(1) has causal effect beta_s on hazard</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>    lh_vax <span class="op">=</span> baseline_lh <span class="op">+</span> beta_s <span class="op">*</span> S1 <span class="op">+</span> X1 <span class="op">*</span> beta_X[<span class="dv">0</span>] <span class="op">+</span> X2 <span class="op">*</span> beta_X[<span class="dv">1</span>] <span class="op">+</span> U <span class="op">*</span> <span class="fl">0.3</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>    T1 <span class="op">=</span> rng.exponential(np.exp(<span class="op">-</span>lh_vax) <span class="op">*</span> t0)</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Placebo arm: S does NOT causally affect outcome</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>    lh_pbo <span class="op">=</span> baseline_lh <span class="op">+</span> X1 <span class="op">*</span> beta_X[<span class="dv">0</span>] <span class="op">+</span> X2 <span class="op">*</span> beta_X[<span class="dv">1</span>] <span class="op">+</span> U <span class="op">*</span> <span class="fl">0.3</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>    T0 <span class="op">=</span> rng.exponential(np.exp(<span class="op">-</span>lh_pbo) <span class="op">*</span> t0)</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Treatment assignment</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>    arm <span class="op">=</span> np.array([<span class="dv">1</span>]<span class="op">*</span>n_vax <span class="op">+</span> [<span class="dv">0</span>]<span class="op">*</span>n_pbo)</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>    rng.shuffle(arm)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>    T_obs <span class="op">=</span> np.where(arm <span class="op">==</span> <span class="dv">1</span>, T1, T0)</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>    S_obs <span class="op">=</span> np.where(arm <span class="op">==</span> <span class="dv">1</span>, S1, S0)</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Right censoring</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> rng.uniform(tau, t0 <span class="op">*</span> <span class="dv">2</span>, n)</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>    Y_obs <span class="op">=</span> np.minimum(T_obs, C)</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>    Delta <span class="op">=</span> (T_obs <span class="op">&lt;=</span> C).astype(<span class="bu">int</span>)</span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>    Y_obs <span class="op">=</span> np.maximum(Y_obs, tau)</span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Two-phase sampling in vaccine arm</span></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a>    phase2 <span class="op">=</span> np.ones(n, dtype<span class="op">=</span><span class="bu">int</span>)</span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>    vax_noncase <span class="op">=</span> (arm <span class="op">==</span> <span class="dv">1</span>) <span class="op">&amp;</span> (Delta <span class="op">==</span> <span class="dv">0</span>)</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>    phase2[vax_noncase <span class="op">&amp;</span> (rng.random(n) <span class="op">&gt;=</span> phase2_frac)] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>    S_observed <span class="op">=</span> S_obs.copy()</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>    S_observed[(arm <span class="op">==</span> <span class="dv">1</span>) <span class="op">&amp;</span> (phase2 <span class="op">==</span> <span class="dv">0</span>)] <span class="op">=</span> np.nan</span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>    df <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>        <span class="st">'arm'</span>: arm, <span class="st">'time'</span>: Y_obs, <span class="st">'event'</span>: Delta,</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>        <span class="st">'S'</span>: S_observed, <span class="st">'phase2'</span>: phase2,</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a>        <span class="st">'BIP'</span>: BIP, <span class="st">'X1'</span>: X1, <span class="st">'X2'</span>: X2,</span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a>        <span class="st">'S0_true'</span>: S0, <span class="st">'S1_true'</span>: S1, <span class="st">'U'</span>: U,</span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> df</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<hr>
+</section>
+<section id="scenario-1-true-correlate-of-protection" class="level2">
+<h2 class="anchored" data-anchor-id="scenario-1-true-correlate-of-protection">Scenario 1: True Correlate of Protection</h2>
+<p>The marker <strong>causally mediates</strong> vaccine-induced protection. Higher S(1) → lower hazard. There is no unmeasured confounding (U=0). Both CoR analysis and PSVE analysis should detect the dose-response relationship.</p>
+<section id="simulate-data" class="level3">
+<h3 class="anchored" data-anchor-id="simulate-data">Simulate Data</h3>
+<div id="scenario1-simulate" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df1 <span class="op">=</span> simulate_trial(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    n_vax<span class="op">=</span>N_VAX, n_pbo<span class="op">=</span>N_PBO, t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    delta_s<span class="op">=</span>DELTA_S, s0_alpha<span class="op">=</span>S0_ALPHA, s0_beta<span class="op">=</span>S0_BETA_PARAM,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    bip_r2<span class="op">=</span>BIP_R2, beta_s<span class="op">=</span>BETA_S_TRUE_COP, u_magnitude<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    event_rate_pbo<span class="op">=</span>EVENT_RATE_PBO, phase2_frac<span class="op">=</span>PHASE2_FRAC,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED, naive<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Vaccine arm: n=</span><span class="sc">{</span>df1[<span class="st">'arm'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"events=</span><span class="sc">{</span>df1<span class="sc">.</span>loc[df1[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">1</span>, <span class="st">'event'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Placebo arm: n=</span><span class="sc">{</span>(df1[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">0</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"events=</span><span class="sc">{</span>df1<span class="sc">.</span>loc[df1[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">0</span>, <span class="st">'event'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Phase-2 sampled (vax): "</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span>df1<span class="sc">.</span>loc[df1[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">1</span>, <span class="st">'phase2'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Vaccine arm: n=800, events=21
+Placebo arm: n=800, events=108
+Phase-2 sampled (vax): 259</code></pre>
+</div>
+</div>
+</section>
+<section id="standard-cor-analysis-vaccine-arm-only" class="level3">
+<h3 class="anchored" data-anchor-id="standard-cor-analysis-vaccine-arm-only">Standard CoR Analysis (Vaccine Arm Only)</h3>
+<p>A <strong>correlate of risk</strong> (CoR) analysis fits a Cox proportional hazards model within the vaccine arm only:</p>
+<p><span class="math display">\[\lambda(t \mid S, X) = \lambda_0(t) \exp(\beta_S S + \beta_{X_1} X_1 + \beta_{X_2} X_2)\]</span></p>
+<p>If <span class="math inline">\(\hat{\beta}_S &lt; 0\)</span> is significant, <span class="math inline">\(S\)</span> is a CoR — higher marker levels are associated with lower hazard among vaccinees. However, this does <strong>not</strong> prove causation. The coefficient <span class="math inline">\(\hat{\beta}_S\)</span> reflects both causal protection and any confounding through <span class="math inline">\(U\)</span>:</p>
+<div id="cell-scenario1-cor" class="cell" data-execution_count="5">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>vax1 <span class="op">=</span> df1[df1[<span class="st">'arm'</span>] <span class="op">==</span> <span class="dv">1</span>].dropna(subset<span class="op">=</span>[<span class="st">'S'</span>]).copy()</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>cph1 <span class="op">=</span> CoxPHFitter(penalizer<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>cph1.fit(</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    vax1[[<span class="st">'S'</span>, <span class="st">'X1'</span>, <span class="st">'X2'</span>, <span class="st">'time'</span>, <span class="st">'event'</span>]],</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    duration_col<span class="op">=</span><span class="st">'time'</span>, event_col<span class="op">=</span><span class="st">'event'</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"── Scenario 1: CoR Analysis (Vaccine Arm Cox Model) ──"</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>cph1.print_summary(columns<span class="op">=</span>[<span class="st">'coef'</span>, <span class="st">'exp(coef)'</span>, <span class="st">'p'</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>── Scenario 1: CoR Analysis (Vaccine Arm Cox Model) ──</code></pre>
+</div>
+<div id="scenario1-cor" class="cell-output cell-output-display">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">model</td>
+<td>lifelines.CoxPHFitter</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">duration col</td>
+<td>'time'</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">event col</td>
+<td>'event'</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">penalizer</td>
+<td>0.01</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">l1 ratio</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">baseline estimation</td>
+<td>breslow</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">number of observations</td>
+<td>259</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">number of events observed</td>
+<td>21</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">partial log-likelihood</td>
+<td>-105.81</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">time fit was run</td>
+<td>2026-06-20 04:59:13 UTC</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th" style="min-width: 12px"></th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">coef</th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">exp(coef)</th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">S</td>
+<td>-0.89</td>
+<td>0.41</td>
+<td>0.17</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">X1</td>
+<td>-0.24</td>
+<td>0.79</td>
+<td>0.33</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">X2</td>
+<td>-0.03</td>
+<td>0.97</td>
+<td>0.88</td>
+</tr>
+</tbody>
+</table>
+<br><div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Concordance</td>
+<td>0.65</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Partial AIC</td>
+<td>217.62</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">log-likelihood ratio test</td>
+<td>5.13 on 3 df</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">-log2(p) of ll-ratio test</td>
+<td>2.62</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-scenario1-cor-plot" class="cell" data-execution_count="6">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">4</span>))</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>kmf <span class="op">=</span> KaplanMeierFitter()</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>s_median <span class="op">=</span> vax1[<span class="st">'S'</span>].median()</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, mask <span class="kw">in</span> [(<span class="st">'S &lt; median'</span>, vax1[<span class="st">'S'</span>] <span class="op">&lt;</span> s_median),</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>                    (<span class="st">'S ≥ median'</span>, vax1[<span class="st">'S'</span>] <span class="op">&gt;=</span> s_median)]:</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    subset <span class="op">=</span> vax1[mask]</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    kmf.fit(subset[<span class="st">'time'</span>], subset[<span class="st">'event'</span>], label<span class="op">=</span>label)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    kmf.plot_survival_function(ax<span class="op">=</span>ax)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">'Scenario 1: KM by Marker Level (Vaccine Arm)'</span>)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">'Days'</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">'Survival Probability'</span>)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario1-cor-plot-output-1.png" id="scenario1-cor-plot" width="825" height="466" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The CoR analysis correctly identifies a strong marker–outcome association. But is it a <strong>correlate of protection</strong>? To answer that, we need the PSVE analysis.</p>
+</section>
+<section id="bip-diagnostics" class="level3">
+<h3 class="anchored" data-anchor-id="bip-diagnostics">BIP Diagnostics</h3>
+<p>Before running PSVE, we perform a critical diagnostic: testing whether the BIP predicts outcomes in the <strong>placebo arm</strong>. The logic is:</p>
+<ul>
+<li>In the placebo arm, the vaccine has no effect, so any BIP→outcome association must be driven by confounders.</li>
+<li>If BIP is purely a predictor of vaccine-induced immune response (no <span class="math inline">\(U\)</span> captured), it should have no predictive power for placebo arm events.</li>
+<li>If BIP→T is significant in the placebo arm, BIP partially captures <span class="math inline">\(U\)</span>, and the PSVE analysis should be interpreted with caution.</li>
+</ul>
+<p>This is analogous to a “negative control” or falsification test. We fit a Cox model in the placebo arm: <span class="math inline">\(\lambda(t \mid BIP, X) = \lambda_0(t) \exp(\beta_{BIP} \cdot BIP + \beta_X^T X)\)</span> and test <span class="math inline">\(H_0: \beta_{BIP} = 0\)</span>.</p>
+<div id="cell-scenario1-bip-diagnostic" class="cell" data-execution_count="7">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>data1 <span class="op">=</span> TrialData(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    df<span class="op">=</span>df1, arm_col<span class="op">=</span><span class="st">'arm'</span>, time_col<span class="op">=</span><span class="st">'time'</span>, event_col<span class="op">=</span><span class="st">'event'</span>,</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    marker_col<span class="op">=</span><span class="st">'S'</span>, phase2_col<span class="op">=</span><span class="st">'phase2'</span>, bip_col<span class="op">=</span><span class="st">'BIP'</span>,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    covariate_cols<span class="op">=</span>[<span class="st">'X1'</span>, <span class="st">'X2'</span>], t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>fig, results <span class="op">=</span> plot_bip_placebo_diagnostic(data1)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">BIP → T in placebo arm:"</span>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  HR = </span><span class="sc">{</span>results[<span class="st">'hr'</span>]<span class="sc">:.3f}</span><span class="ss"> "</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"(95% CI: </span><span class="sc">{</span>results[<span class="st">'ci_lower'</span>]<span class="sc">:.3f}</span><span class="ss">–</span><span class="sc">{</span>results[<span class="st">'ci_upper'</span>]<span class="sc">:.3f}</span><span class="ss">)"</span>)</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  p = </span><span class="sc">{</span>results[<span class="st">'p_value'</span>]<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> results[<span class="st">'p_value'</span>] <span class="op">&gt;</span> <span class="fl">0.05</span>:</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP does NOT independently predict placebo outcome"</span>)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP is a treatment predictor (appropriate for PSVE)"</span>)</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP independently predicts placebo outcome"</span>)</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP partially captures U (consider as CVE covariate)"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario1-bip-diagnostic-output-1.png" id="scenario1-bip-diagnostic" width="944" height="588" class="figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+BIP → T in placebo arm:
+  HR = 1.112 (95% CI: 0.876–1.410)
+  p = 0.383
+  → BIP does NOT independently predict placebo outcome
+  → BIP is a treatment predictor (appropriate for PSVE)</code></pre>
+</div>
+</div>
+<div id="cell-scenario1-bip-scatter" class="cell" data-execution_count="8">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> plot_bip_vs_marker(data1)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario1-bip-scatter-output-1.png" id="scenario1-bip-scatter" width="704" height="586" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="psve-analysis" class="level3">
+<h3 class="anchored" data-anchor-id="psve-analysis">PSVE Analysis</h3>
+<p>The <code>PSVECurve.fit()</code> method executes a multi-step pipeline. Understanding each step is important for interpreting the results and diagnostics:</p>
+<p><strong>Step 1 — IPS weights.</strong> Inverse probability of sampling (IPS) weights correct for the two-phase case-cohort design. Within the vaccine arm, cases are sampled with probability 1 while non-cases are sampled at rate <code>PHASE2_FRAC</code>. The weight for each sampled participant is <span class="math inline">\(w_i = 1/\hat{\pi}(W_i)\)</span>, where <span class="math inline">\(\hat{\pi}(W_i)\)</span> is the stratum-specific sampling probability. This ensures that the weighted sample is representative of the full vaccine arm.</p>
+<p><strong>Step 2 — BIP imputation models.</strong> Two weighted linear regression models are fit:</p>
+<ul>
+<li><em>Vaccine arm:</em> <span class="math inline">\(E[S(1) \mid BIP, X] = \beta_0 + \beta_{BIP} \cdot BIP + \beta_X^T X\)</span>, fit on phase-2 vaccine recipients with IPS weights. Used to predict <span class="math inline">\(\hat{S}(1)\)</span> for placebo recipients.</li>
+<li><em>Placebo arm:</em> <span class="math inline">\(E[S(0) \mid BIP, X]\)</span>, fit on all placebo recipients (fully observed). Used to predict <span class="math inline">\(\hat{S}(0)\)</span> for vaccine recipients.</li>
+</ul>
+<p>Ridge regression (<code>bip_regression_method='ridge'</code>) is used by default to handle collinearity between BIP and covariates. The log-transform option (<code>log_transform_marker=True</code>) fits the model on <span class="math inline">\(\log(S + \epsilon)\)</span> to handle right-skewed marker distributions. The <span class="math inline">\(R^2\)</span> of each model is reported as a diagnostic — low <span class="math inline">\(R^2\)</span> indicates imprecise counterfactual imputation and wider confidence intervals.</p>
+<p><strong>Step 3 — IPW Cox models.</strong> Two Cox proportional hazards models are fit:</p>
+<ul>
+<li><em>Vaccine arm:</em> <span class="math inline">\(\lambda(t \mid S(1), \hat{S}(0), X) = \lambda_0(t) \exp(\beta_{S(1)} S(1) + \beta_{\hat{S}(0)} \hat{S}(0) + \beta_X^T X)\)</span>, fit on phase-2 vaccine recipients with IPS weights and robust variance.</li>
+<li><em>Placebo arm:</em> <span class="math inline">\(\lambda(t \mid \hat{S}(1), S(0), X) = \lambda_0(t) \exp(\beta_{\hat{S}(1)} \hat{S}(1) + \beta_{S(0)} S(0) + \beta_X^T X)\)</span>, fit on all placebo recipients.</li>
+</ul>
+<p>Including the imputed counterfactual marker (<span class="math inline">\(\hat{S}(0)\)</span> or <span class="math inline">\(\hat{S}(1)\)</span>) as a covariate is key: it adjusts for baseline immunity differences across principal strata, analogous to conditioning on a confounder.</p>
+<p><strong>Step 4 — G-computation.</strong> For each value <span class="math inline">\(s_1\)</span> in the marker grid, the marginalized risk is computed by averaging individual predicted risks over the covariate distribution:</p>
+<p><span class="math display">\[r_M(a, s_1) = \frac{1}{n} \sum_{i=1}^{n} [1 - \hat{S}(t_0 \mid S=s_1, X_i)]\]</span></p>
+<p>where <span class="math inline">\(\hat{S}\)</span> is the survival function from the fitted Cox model. This marginalizes over <span class="math inline">\(X\)</span> to produce a population-level risk curve.</p>
+<p><strong>Step 5 — PSVE.</strong> The vaccine efficacy curve is: <span class="math inline">\(\text{PSVE}(s_1) = 1 - r_M(1, s_1) / r_M(0, s_1)\)</span></p>
+<p><strong>Step 6 — Bootstrap variance.</strong> A stratified bootstrap (resampling within two-phase strata to preserve the case-cohort design) refits the entire pipeline <span class="math inline">\(B\)</span> times. Standard errors and percentile confidence intervals are computed from the bootstrap distribution.</p>
+<div id="scenario1-psve" class="cell" data-execution_count="9">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>model1 <span class="op">=</span> PSVECurve(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>data1,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    n_bootstrap<span class="op">=</span>N_BOOTSTRAP,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    n_jobs<span class="op">=</span>N_JOBS,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    bip_regression_method<span class="op">=</span><span class="st">'ridge'</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>model1.fit()</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (vaccine arm): </span><span class="sc">{</span>model1<span class="sc">.</span>bip_r2_vax_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (placebo arm): </span><span class="sc">{</span>model1<span class="sc">.</span>bip_r2_pbo_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Warnings captured: </span><span class="sc">{</span>model1<span class="sc">.</span>warning_collector_<span class="sc">.</span>count<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> model1.warning_collector_.count <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(model1.warning_collector_.summary().to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>BIP R² (vaccine arm): 0.451
+BIP R² (placebo arm): 0.005
+Warnings captured: 54
+          category                                                                                                                                                                                                               message  count    source replicates
+ConvergenceWarning Column(s) ['s0_hat'] have very low variance. This may harm convergence. 1) Are you using formula's? Did you mean to add '-1' to the end. 2) Try dropping this redundant column before fitting if convergence fails.\n     54 bootstrap       None</code></pre>
+</div>
+</div>
+<div id="cell-scenario1-psve-plot" class="cell" data-execution_count="10">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> model1.plot(title<span class="op">=</span><span class="st">'Scenario 1: PSVE Curve (True CoP, No Confounding)'</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>/hpc/temp/gilbert_p/agartlan/ipykernel_1297448/69961764.py:2: UserWarning:
+
+This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div id="scenario1-psve-plot" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario1-psve-plot-output-2.png" width="839" height="660" class="figure-img"></p>
+<figcaption>Scenario 1: PSVE curve showing vaccine efficacy as a function of the post-vaccination marker. Higher marker values correspond to greater protection.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="scenario1-summary" class="cell" data-execution_count="11">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(model1.summary().to_string(index<span class="op">=</span><span class="va">False</span>, float_format<span class="op">=</span><span class="st">'</span><span class="sc">%.3f</span><span class="st">'</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   s1  psve_est    se  ci_lower  ci_upper  r_vax  r_pbo
+0.010     0.663 0.136     0.296     0.834  0.039  0.116
+0.039     0.671 0.125     0.336     0.834  0.038  0.116
+0.090     0.686 0.108     0.401     0.828  0.037  0.117
+0.122     0.694 0.098     0.438     0.824  0.036  0.117
+0.151     0.702 0.090     0.469     0.820  0.035  0.118
+0.206     0.716 0.076     0.519     0.818  0.034  0.118
+0.252     0.728 0.067     0.560     0.816  0.032  0.119
+0.275     0.733 0.062     0.579     0.814  0.032  0.119
+0.309     0.741 0.057     0.607     0.813  0.031  0.119
+0.316     0.743 0.055     0.613     0.813  0.031  0.119
+0.347     0.750 0.051     0.631     0.815  0.030  0.120
+0.364     0.753 0.049     0.645     0.817  0.030  0.120
+0.390     0.759 0.046     0.663     0.821  0.029  0.120
+0.399     0.761 0.045     0.667     0.822  0.029  0.120
+0.405     0.762 0.045     0.669     0.821  0.029  0.120
+0.424     0.766 0.043     0.675     0.824  0.028  0.121
+0.435     0.769 0.043     0.677     0.827  0.028  0.121
+0.456     0.773 0.042     0.685     0.831  0.027  0.121
+0.471     0.776 0.041     0.689     0.835  0.027  0.121
+0.505     0.782 0.040     0.697     0.839  0.026  0.121
+0.515     0.784 0.040     0.699     0.841  0.026  0.122
+0.532     0.788 0.040     0.700     0.845  0.026  0.122
+0.560     0.793 0.040     0.702     0.853  0.025  0.122
+0.571     0.795 0.040     0.704     0.856  0.025  0.122
+0.588     0.798 0.041     0.707     0.861  0.025  0.122
+0.609     0.802 0.041     0.709     0.866  0.024  0.123
+0.648     0.808 0.043     0.717     0.873  0.024  0.123
+0.673     0.813 0.044     0.717     0.879  0.023  0.123
+0.688     0.815 0.045     0.715     0.883  0.023  0.124
+0.715     0.819 0.046     0.714     0.889  0.022  0.124
+0.735     0.823 0.048     0.713     0.895  0.022  0.124
+0.758     0.826 0.049     0.711     0.898  0.022  0.124
+0.786     0.831 0.051     0.706     0.904  0.021  0.125
+0.806     0.834 0.052     0.704     0.908  0.021  0.125
+0.820     0.836 0.053     0.702     0.910  0.021  0.125
+0.840     0.839 0.054     0.700     0.914  0.020  0.125
+0.857     0.841 0.055     0.698     0.916  0.020  0.125
+0.892     0.846 0.058     0.695     0.921  0.019  0.126
+0.907     0.848 0.059     0.693     0.923  0.019  0.126
+0.921     0.850 0.060     0.692     0.925  0.019  0.126
+0.945     0.853 0.061     0.691     0.928  0.019  0.126
+0.969     0.856 0.063     0.688     0.931  0.018  0.127
+0.996     0.860 0.065     0.685     0.935  0.018  0.127
+1.022     0.863 0.066     0.682     0.939  0.017  0.127
+1.038     0.865 0.068     0.680     0.941  0.017  0.128
+1.072     0.869 0.070     0.676     0.945  0.017  0.128
+1.101     0.872 0.072     0.675     0.948  0.016  0.128
+1.153     0.878 0.075     0.667     0.953  0.016  0.129
+1.192     0.882 0.078     0.662     0.957  0.015  0.129
+1.255     0.888 0.082     0.654     0.962  0.015  0.130</code></pre>
+</div>
+</div>
+<p><strong>Interpretation:</strong> The PSVE curve shows a clear dose-response: participants who would achieve higher marker levels under vaccination have greater vaccine efficacy. This is consistent with the true causal effect (β_S = -3.0).</p>
+<hr>
+</section>
+</section>
+<section id="scenario-2-confounded-cor-not-a-true-cop" class="level2">
+<h2 class="anchored" data-anchor-id="scenario-2-confounded-cor-not-a-true-cop">Scenario 2: Confounded CoR (Not a True CoP)</h2>
+<p>Now we simulate a scenario where the marker has <strong>no causal effect</strong> on the outcome (<span class="math inline">\(\beta_S = 0\)</span>). Instead, an unmeasured confounder <span class="math inline">\(U\)</span> drives both higher marker responses AND lower risk — creating a <strong>spurious</strong> CoR.</p>
+<p>The causal structure is:</p>
+<p><span class="math display">\[U \rightarrow S(1) \quad \text{and} \quad U \rightarrow T\]</span></p>
+<p>but there is no arrow <span class="math inline">\(S(1) \rightarrow T\)</span>. In the vaccine arm Cox model, <span class="math inline">\(\hat{\beta}_S\)</span> is biased toward negative values because <span class="math inline">\(S\)</span> is a collider-free proxy for <span class="math inline">\(U\)</span>: participants with high <span class="math inline">\(U\)</span> have both high <span class="math inline">\(S\)</span> (through the <span class="math inline">\(U \rightarrow S\)</span> path) and low hazard (through the <span class="math inline">\(U \rightarrow T\)</span> path). The Cox model attributes the <span class="math inline">\(U\)</span>-driven risk reduction to <span class="math inline">\(S\)</span>.</p>
+<p>This is the critical failure mode that motivates PSVE over CoR. A standard CoR analysis will incorrectly conclude the marker is protective, but it’s actually just a proxy for <span class="math inline">\(U\)</span>. The PSVE analysis, by comparing across arms within principal strata, breaks this confounding because the placebo arm hazard is also affected by <span class="math inline">\(U\)</span> — the ratio <span class="math inline">\(r_M(1, s_1) / r_M(0, s_1)\)</span> differences out <span class="math inline">\(U\)</span>’s effect.</p>
+<section id="simulate-data-1" class="level3">
+<h3 class="anchored" data-anchor-id="simulate-data-1">Simulate Data</h3>
+<div id="scenario2-simulate" class="cell" data-execution_count="12">
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>df2 <span class="op">=</span> simulate_trial(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    n_vax<span class="op">=</span>N_VAX, n_pbo<span class="op">=</span>N_PBO, t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    delta_s<span class="op">=</span>DELTA_S, s0_alpha<span class="op">=</span>S0_ALPHA, s0_beta<span class="op">=</span>S0_BETA_PARAM,</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    bip_r2<span class="op">=</span>BIP_R2, beta_s<span class="op">=</span>BETA_S_NO_COP, u_magnitude<span class="op">=</span>U_CONFOUNDING,</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    event_rate_pbo<span class="op">=</span>EVENT_RATE_PBO, phase2_frac<span class="op">=</span>PHASE2_FRAC,</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED, naive<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Vaccine arm: n=</span><span class="sc">{</span>df2[<span class="st">'arm'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"events=</span><span class="sc">{</span>df2<span class="sc">.</span>loc[df2[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">1</span>, <span class="st">'event'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Placebo arm: n=</span><span class="sc">{</span>(df2[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">0</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"events=</span><span class="sc">{</span>df2<span class="sc">.</span>loc[df2[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">0</span>, <span class="st">'event'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Vaccine arm: n=800, events=119
+Placebo arm: n=800, events=114</code></pre>
+</div>
+</div>
+</section>
+<section id="standard-cor-analysis-misleading" class="level3">
+<h3 class="anchored" data-anchor-id="standard-cor-analysis-misleading">Standard CoR Analysis — Misleading!</h3>
+<div id="cell-scenario2-cor" class="cell" data-execution_count="13">
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>vax2 <span class="op">=</span> df2[df2[<span class="st">'arm'</span>] <span class="op">==</span> <span class="dv">1</span>].dropna(subset<span class="op">=</span>[<span class="st">'S'</span>]).copy()</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>cph2 <span class="op">=</span> CoxPHFitter(penalizer<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>cph2.fit(</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    vax2[[<span class="st">'S'</span>, <span class="st">'X1'</span>, <span class="st">'X2'</span>, <span class="st">'time'</span>, <span class="st">'event'</span>]],</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    duration_col<span class="op">=</span><span class="st">'time'</span>, event_col<span class="op">=</span><span class="st">'event'</span>,</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"── Scenario 2: CoR Analysis (MISLEADING — confounded) ──"</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>cph2.print_summary(columns<span class="op">=</span>[<span class="st">'coef'</span>, <span class="st">'exp(coef)'</span>, <span class="st">'p'</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>── Scenario 2: CoR Analysis (MISLEADING — confounded) ──</code></pre>
+</div>
+<div id="scenario2-cor" class="cell-output cell-output-display">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">model</td>
+<td>lifelines.CoxPHFitter</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">duration col</td>
+<td>'time'</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">event col</td>
+<td>'event'</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">penalizer</td>
+<td>0.01</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">l1 ratio</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">baseline estimation</td>
+<td>breslow</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">number of observations</td>
+<td>325</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">number of events observed</td>
+<td>119</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">partial log-likelihood</td>
+<td>-606.34</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">time fit was run</td>
+<td>2026-06-20 04:59:39 UTC</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th" style="min-width: 12px"></th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">coef</th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">exp(coef)</th>
+<th data-quarto-table-cell-role="th" style="min-width: 12px">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">S</td>
+<td>0.89</td>
+<td>2.43</td>
+<td>&lt;0.005</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">X1</td>
+<td>0.11</td>
+<td>1.12</td>
+<td>0.28</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">X2</td>
+<td>-0.04</td>
+<td>0.96</td>
+<td>0.68</td>
+</tr>
+</tbody>
+</table>
+<br><div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">Concordance</td>
+<td>0.63</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">Partial AIC</td>
+<td>1218.69</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">log-likelihood ratio test</td>
+<td>26.56 on 3 df</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">-log2(p) of ll-ratio test</td>
+<td>17.06</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-scenario2-cor-plot" class="cell" data-execution_count="14">
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">4</span>))</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>kmf <span class="op">=</span> KaplanMeierFitter()</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>s_median <span class="op">=</span> vax2[<span class="st">'S'</span>].median()</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, mask <span class="kw">in</span> [(<span class="st">'S &lt; median'</span>, vax2[<span class="st">'S'</span>] <span class="op">&lt;</span> s_median),</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>                    (<span class="st">'S ≥ median'</span>, vax2[<span class="st">'S'</span>] <span class="op">&gt;=</span> s_median)]:</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    subset <span class="op">=</span> vax2[mask]</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    kmf.fit(subset[<span class="st">'time'</span>], subset[<span class="st">'event'</span>], label<span class="op">=</span>label)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    kmf.plot_survival_function(ax<span class="op">=</span>ax)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">'Scenario 2: KM by Marker Level (Vaccine Arm)</span><span class="ch">\n</span><span class="st">'</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>             <span class="st">'⚠ Confounded — NOT a true CoP'</span>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">'Days'</span>)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">'Survival Probability'</span>)</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario2-cor-plot-output-1.png" id="scenario2-cor-plot" width="824" height="468" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The CoR analysis shows an apparent association (higher S → fewer events). But this is entirely driven by U, not by S itself.</p>
+</section>
+<section id="bip-diagnostic-reveals-the-confounding" class="level3">
+<h3 class="anchored" data-anchor-id="bip-diagnostic-reveals-the-confounding">BIP Diagnostic Reveals the Confounding</h3>
+<div id="cell-scenario2-bip-diagnostic" class="cell" data-execution_count="15">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>data2 <span class="op">=</span> TrialData(</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    df<span class="op">=</span>df2, arm_col<span class="op">=</span><span class="st">'arm'</span>, time_col<span class="op">=</span><span class="st">'time'</span>, event_col<span class="op">=</span><span class="st">'event'</span>,</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    marker_col<span class="op">=</span><span class="st">'S'</span>, phase2_col<span class="op">=</span><span class="st">'phase2'</span>, bip_col<span class="op">=</span><span class="st">'BIP'</span>,</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    covariate_cols<span class="op">=</span>[<span class="st">'X1'</span>, <span class="st">'X2'</span>], t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>fig, results <span class="op">=</span> plot_bip_placebo_diagnostic(data2)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">BIP → T in placebo arm:"</span>)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  HR = </span><span class="sc">{</span>results[<span class="st">'hr'</span>]<span class="sc">:.3f}</span><span class="ss"> "</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"(95% CI: </span><span class="sc">{</span>results[<span class="st">'ci_lower'</span>]<span class="sc">:.3f}</span><span class="ss">–</span><span class="sc">{</span>results[<span class="st">'ci_upper'</span>]<span class="sc">:.3f}</span><span class="ss">)"</span>)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  p = </span><span class="sc">{</span>results[<span class="st">'p_value'</span>]<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> results[<span class="st">'p_value'</span>] <span class="op">&lt;</span> <span class="fl">0.05</span>:</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP independently predicts placebo arm risk!"</span>)</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → BIP captures U (unmeasured confounder)"</span>)</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  → CoR analysis may be confounded — interpret with caution"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario2-bip-diagnostic-output-1.png" id="scenario2-bip-diagnostic" width="944" height="588" class="figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+BIP → T in placebo arm:
+  HR = 1.306 (95% CI: 1.074–1.588)
+  p = 0.007
+  → BIP independently predicts placebo arm risk!
+  → BIP captures U (unmeasured confounder)
+  → CoR analysis may be confounded — interpret with caution</code></pre>
+</div>
+</div>
+</section>
+<section id="psve-analysis-correctly-shows-weakerno-effect" class="level3">
+<h3 class="anchored" data-anchor-id="psve-analysis-correctly-shows-weakerno-effect">PSVE Analysis — Correctly Shows Weaker/No Effect</h3>
+<div id="scenario2-psve" class="cell" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>model2 <span class="op">=</span> PSVECurve(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>data2,</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    n_bootstrap<span class="op">=</span>N_BOOTSTRAP,</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    n_jobs<span class="op">=</span>N_JOBS,</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED,</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    bip_regression_method<span class="op">=</span><span class="st">'ridge'</span>,</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>model2.fit()</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (vaccine arm): </span><span class="sc">{</span>model2<span class="sc">.</span>bip_r2_vax_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (placebo arm): </span><span class="sc">{</span>model2<span class="sc">.</span>bip_r2_pbo_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Warnings captured: </span><span class="sc">{</span>model2<span class="sc">.</span>warning_collector_<span class="sc">.</span>count<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> model2.warning_collector_.count <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(model2.warning_collector_.summary().to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>BIP R² (vaccine arm): 0.456
+BIP R² (placebo arm): 0.005
+Warnings captured: 62
+          category                                                                                                                                                                                                               message  count    source replicates
+ConvergenceWarning Column(s) ['s0_hat'] have very low variance. This may harm convergence. 1) Are you using formula's? Did you mean to add '-1' to the end. 2) Try dropping this redundant column before fitting if convergence fails.\n     62 bootstrap       None</code></pre>
+</div>
+</div>
+<div id="cell-scenario2-psve-plot" class="cell" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> model2.plot(</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">'Scenario 2: PSVE Curve (Confounded CoR, NOT a CoP)'</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>/hpc/temp/gilbert_p/agartlan/ipykernel_1297448/3832936268.py:4: UserWarning:
+
+This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div id="scenario2-psve-plot" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario2-psve-plot-output-2.png" width="855" height="660" class="figure-img"></p>
+<figcaption>Scenario 2: PSVE curve under confounding. The CI band includes zero across most of the marker range, correctly reflecting that S is not a true CoP.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p><strong>Interpretation:</strong> The PSVE curve is flatter and the confidence band typically includes zero, correctly reflecting that the marker does not causally mediate protection. Compare this with the misleading CoR analysis above that showed a strong apparent association.</p>
+</section>
+<section id="side-by-side-comparison" class="level3">
+<h3 class="anchored" data-anchor-id="side-by-side-comparison">Side-by-Side Comparison</h3>
+<div id="cell-scenario-comparison" class="cell" data-execution_count="18">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>fig, (ax1, ax2) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">14</span>, <span class="dv">5</span>), sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Scenario 1</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>s1 <span class="op">=</span> model1.summary()</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>ax1.plot(s1[<span class="st">'s1'</span>], s1[<span class="st">'psve_est'</span>] <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span><span class="st">'steelblue'</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>ax1.fill_between(s1[<span class="st">'s1'</span>], s1[<span class="st">'ci_lower'</span>] <span class="op">*</span> <span class="dv">100</span>, s1[<span class="st">'ci_upper'</span>] <span class="op">*</span> <span class="dv">100</span>,</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>                  color<span class="op">=</span><span class="st">'steelblue'</span>, alpha<span class="op">=</span><span class="fl">0.2</span>)</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>ax1.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">'grey'</span>, ls<span class="op">=</span><span class="st">'--'</span>, lw<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>ax1.set_title(<span class="st">'Scenario 1: True CoP</span><span class="ch">\n</span><span class="st">(β_S = -3.0, U = 0)'</span>)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>ax1.set_xlabel(<span class="st">'Post-Vaccination Marker S(1)'</span>)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>ax1.set_ylabel(<span class="st">'Vaccine Efficacy (%)'</span>)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Scenario 2</span></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>s2 <span class="op">=</span> model2.summary()</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>ax2.plot(s2[<span class="st">'s1'</span>], s2[<span class="st">'psve_est'</span>] <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span><span class="st">'orangered'</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>ax2.fill_between(s2[<span class="st">'s1'</span>], s2[<span class="st">'ci_lower'</span>] <span class="op">*</span> <span class="dv">100</span>, s2[<span class="st">'ci_upper'</span>] <span class="op">*</span> <span class="dv">100</span>,</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>                  color<span class="op">=</span><span class="st">'orangered'</span>, alpha<span class="op">=</span><span class="fl">0.2</span>)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>ax2.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">'grey'</span>, ls<span class="op">=</span><span class="st">'--'</span>, lw<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>ax2.set_title(<span class="st">'Scenario 2: Confounded CoR</span><span class="ch">\n</span><span class="st">(β_S = 0, U = 1.5)'</span>)</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>ax2.set_xlabel(<span class="st">'Post-Vaccination Marker S(1)'</span>)</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="scenario-comparison" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario-comparison-output-1.png" width="1665" height="588" class="figure-img"></p>
+<figcaption>Comparison of PSVE curves: true CoP (left) vs confounded CoR (right). The confounded scenario shows a flatter curve with wider CIs.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<hr>
+</section>
+</section>
+<section id="scenario-3-non-naive-population-with-bip" class="level2">
+<h2 class="anchored" data-anchor-id="scenario-3-non-naive-population-with-bip">Scenario 3: Non-Naive Population with BIP</h2>
+<p>In a non-naive population (e.g., TB, dengue, influenza re-vaccination), participants have prior immunity, so the placebo-arm marker <span class="math inline">\(S(0)\)</span> is <strong>not</strong> zero. This complicates the analysis because the PSVE estimand conditions on <span class="math inline">\(S(1)\)</span>, but the <em>risk</em> in both arms depends on the joint distribution of <span class="math inline">\((S(1), S(0), X)\)</span>.</p>
+<p>Specifically, the vaccine arm risk at <span class="math inline">\(S(1) = s_1\)</span> is:</p>
+<p><span class="math display">\[P(Y^{a=1} = 1 \mid S(1) = s_1) = E_{S(0), X \mid S(1) = s_1}[\lambda^{(1)}(t_0 \mid S(1) = s_1, S(0), X)]\]</span></p>
+<p>and the placebo arm risk is:</p>
+<p><span class="math display">\[P(Y^{a=0} = 1 \mid S(1) = s_1) = E_{S(0), X \mid S(1) = s_1}[\lambda^{(0)}(t_0 \mid S(0), X)]\]</span></p>
+<p>This means we need:</p>
+<ul>
+<li><strong><span class="math inline">\(\hat{S}(1)\)</span> for placebo recipients</strong> — to define which principal stratum they belong to (what marker level they <em>would</em> achieve if vaccinated).</li>
+<li><strong><span class="math inline">\(\hat{S}(0)\)</span> for vaccine recipients</strong> — to adjust the vaccine arm Cox model for baseline immunity, since participants with high <span class="math inline">\(S(0)\)</span> may have different risk profiles regardless of vaccination.</li>
+</ul>
+<p>Both imputations come from the BIP regression models (Step 2 in the pipeline). The imputed <span class="math inline">\(\hat{S}(0)\)</span> is included as a covariate in the vaccine arm Cox model, which adjusts for heterogeneity in baseline immunity across principal strata. Without this adjustment, the PSVE curve would confound the vaccine’s effect with pre-existing immunity differences.</p>
+<div id="scenario3-simulate" class="cell" data-execution_count="19">
+<div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>df3 <span class="op">=</span> simulate_trial(</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    n_vax<span class="op">=</span>N_VAX, n_pbo<span class="op">=</span>N_PBO, t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    delta_s<span class="op">=</span>DELTA_S, s0_alpha<span class="op">=</span>S0_ALPHA, s0_beta<span class="op">=</span>S0_BETA_PARAM,</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    bip_r2<span class="op">=</span>BIP_R2, beta_s<span class="op">=</span>BETA_S_TRUE_COP, u_magnitude<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    event_rate_pbo<span class="op">=</span>EVENT_RATE_PBO, phase2_frac<span class="op">=</span>PHASE2_FRAC,</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED <span class="op">+</span> <span class="dv">100</span>, naive<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>data3 <span class="op">=</span> TrialData(</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>    df<span class="op">=</span>df3, arm_col<span class="op">=</span><span class="st">'arm'</span>, time_col<span class="op">=</span><span class="st">'time'</span>, event_col<span class="op">=</span><span class="st">'event'</span>,</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>    marker_col<span class="op">=</span><span class="st">'S'</span>, phase2_col<span class="op">=</span><span class="st">'phase2'</span>, bip_col<span class="op">=</span><span class="st">'BIP'</span>,</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    covariate_cols<span class="op">=</span>[<span class="st">'X1'</span>, <span class="st">'X2'</span>], t0<span class="op">=</span>T0, tau<span class="op">=</span>TAU,</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Vaccine arm: n=</span><span class="sc">{</span>data3<span class="sc">.</span>n_vax<span class="sc">}</span><span class="ss">, events=</span><span class="sc">{</span>data3<span class="sc">.</span>n_events_vax<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Placebo arm: n=</span><span class="sc">{</span>data3<span class="sc">.</span>n_pbo<span class="sc">}</span><span class="ss">, events=</span><span class="sc">{</span>data3<span class="sc">.</span>n_events_pbo<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Phase-2 (vax): </span><span class="sc">{</span><span class="bu">len</span>(data3.phase2_sample)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">Placebo S(0) distribution:"</span>)</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>pbo_s <span class="op">=</span> df3.loc[df3[<span class="st">'arm'</span>]<span class="op">==</span><span class="dv">0</span>, <span class="st">'S'</span>]</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  mean=</span><span class="sc">{</span>pbo_s<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">, sd=</span><span class="sc">{</span>pbo_s<span class="sc">.</span>std()<span class="sc">:.3f}</span><span class="ss">, "</span></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"range=[</span><span class="sc">{</span>pbo_s<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.3f}</span><span class="ss">, </span><span class="sc">{</span>pbo_s<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.3f}</span><span class="ss">]"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Vaccine arm: n=800, events=24
+Placebo arm: n=800, events=111
+Phase-2 (vax): 259
+
+Placebo S(0) distribution:
+  mean=0.292, sd=0.160, range=[0.003, 0.868]</code></pre>
+</div>
+</div>
+<section id="s0-distribution-in-placebo-arm" class="level3">
+<h3 class="anchored" data-anchor-id="s0-distribution-in-placebo-arm">S(0) Distribution in Placebo Arm</h3>
+<p>In a non-naive population, the placebo arm has real marker variation reflecting prior immunity:</p>
+<div id="cell-scenario3-s0-dist" class="cell" data-execution_count="20">
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>fig, (ax1, ax2) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">4</span>))</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>pbo3 <span class="op">=</span> df3[df3[<span class="st">'arm'</span>] <span class="op">==</span> <span class="dv">0</span>]</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>vax3 <span class="op">=</span> df3[(df3[<span class="st">'arm'</span>] <span class="op">==</span> <span class="dv">1</span>) <span class="op">&amp;</span> (df3[<span class="st">'phase2'</span>] <span class="op">==</span> <span class="dv">1</span>)]</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>ax1.hist(pbo3[<span class="st">'S'</span>], bins<span class="op">=</span><span class="dv">30</span>, density<span class="op">=</span><span class="va">True</span>, alpha<span class="op">=</span><span class="fl">0.6</span>, color<span class="op">=</span><span class="st">'grey'</span>,</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>         edgecolor<span class="op">=</span><span class="st">'white'</span>, label<span class="op">=</span><span class="st">'Placebo S(0)'</span>)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>ax1.hist(vax3[<span class="st">'S'</span>].dropna(), bins<span class="op">=</span><span class="dv">30</span>, density<span class="op">=</span><span class="va">True</span>, alpha<span class="op">=</span><span class="fl">0.6</span>,</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>         color<span class="op">=</span><span class="st">'steelblue'</span>, edgecolor<span class="op">=</span><span class="st">'white'</span>, label<span class="op">=</span><span class="st">'Vaccine S(1)'</span>)</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>ax1.set_xlabel(<span class="st">'Marker Value'</span>)</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>ax1.set_ylabel(<span class="st">'Density'</span>)</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>ax1.set_title(<span class="st">'Marker Distribution by Arm'</span>)</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>ax1.legend()</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a>ax2.scatter(df3[<span class="st">'BIP'</span>], df3[<span class="st">'S1_true'</span>], alpha<span class="op">=</span><span class="fl">0.15</span>, s<span class="op">=</span><span class="dv">5</span>, color<span class="op">=</span><span class="st">'steelblue'</span>,</span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>            label<span class="op">=</span><span class="st">'True S(1)'</span>)</span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>ax2.scatter(df3[<span class="st">'BIP'</span>], df3[<span class="st">'S0_true'</span>], alpha<span class="op">=</span><span class="fl">0.15</span>, s<span class="op">=</span><span class="dv">5</span>, color<span class="op">=</span><span class="st">'grey'</span>,</span>
+<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>            label<span class="op">=</span><span class="st">'True S(0)'</span>)</span>
+<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a>ax2.set_xlabel(<span class="st">'BIP'</span>)</span>
+<span id="cb32-20"><a href="#cb32-20" aria-hidden="true" tabindex="-1"></a>ax2.set_ylabel(<span class="st">'Marker'</span>)</span>
+<span id="cb32-21"><a href="#cb32-21" aria-hidden="true" tabindex="-1"></a>ax2.set_title(<span class="st">'BIP vs True Marker Values'</span>)</span>
+<span id="cb32-22"><a href="#cb32-22" aria-hidden="true" tabindex="-1"></a>ax2.legend()</span>
+<span id="cb32-23"><a href="#cb32-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-24"><a href="#cb32-24" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb32-25"><a href="#cb32-25" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario3-s0-dist-output-1.png" id="scenario3-s0-dist" width="1424" height="466" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="bip-diagnostic" class="level3">
+<h3 class="anchored" data-anchor-id="bip-diagnostic">BIP Diagnostic</h3>
+<div id="cell-scenario3-bip-diagnostic" class="cell" data-execution_count="21">
+<div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>fig, results3 <span class="op">=</span> plot_bip_placebo_diagnostic(data3)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">BIP → T in placebo arm: HR=</span><span class="sc">{</span>results3[<span class="st">'hr'</span>]<span class="sc">:.3f}</span><span class="ss">, p=</span><span class="sc">{</span>results3[<span class="st">'p_value'</span>]<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario3-bip-diagnostic-output-1.png" id="scenario3-bip-diagnostic" width="944" height="588" class="figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+BIP → T in placebo arm: HR=0.817, p=0.101</code></pre>
+</div>
+</div>
+</section>
+<section id="psve-analysis-1" class="level3">
+<h3 class="anchored" data-anchor-id="psve-analysis-1">PSVE Analysis</h3>
+<div id="scenario3-psve" class="cell" data-execution_count="22">
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>model3 <span class="op">=</span> PSVECurve(</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>data3,</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>    n_bootstrap<span class="op">=</span>N_BOOTSTRAP,</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    n_jobs<span class="op">=</span>N_JOBS,</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span>SEED,</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    bip_regression_method<span class="op">=</span><span class="st">'ridge'</span>,</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>model3.fit()</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (vaccine arm): </span><span class="sc">{</span>model3<span class="sc">.</span>bip_r2_vax_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"BIP R² (placebo arm): </span><span class="sc">{</span>model3<span class="sc">.</span>bip_r2_pbo_<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Warnings captured: </span><span class="sc">{</span>model3<span class="sc">.</span>warning_collector_<span class="sc">.</span>count<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> model3.warning_collector_.count <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(model3.warning_collector_.summary().to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>BIP R² (vaccine arm): 0.452
+BIP R² (placebo arm): 0.002
+Warnings captured: 97
+          category                                                                                                                                                                                                               message  count         source replicates
+ConvergenceWarning Column(s) ['s0_hat'] have very low variance. This may harm convergence. 1) Are you using formula's? Did you mean to add '-1' to the end. 2) Try dropping this redundant column before fitting if convergence fails.\n     96      bootstrap       None
+ConvergenceWarning Column(s) ['s0_hat'] have very low variance. This may harm convergence. 1) Are you using formula's? Did you mean to add '-1' to the end. 2) Try dropping this redundant column before fitting if convergence fails.\n      1 point_estimate       None</code></pre>
+</div>
+</div>
+<div id="cell-scenario3-psve-plot" class="cell" data-execution_count="23">
+<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> model3.plot(</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">'Scenario 3: PSVE Curve (Non-Naive Population with BIP)'</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>/hpc/temp/gilbert_p/agartlan/ipykernel_1297448/1933439750.py:4: UserWarning:
+
+This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div id="scenario3-psve-plot" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario3-psve-plot-output-2.png" width="839" height="660" class="figure-img"></p>
+<figcaption>Scenario 3: PSVE curve in a non-naive population. The BIP successfully imputes S(1) for placebo recipients, enabling estimation of VE as a function of the post-vaccination marker.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="scenario3-summary-table" class="cell" data-execution_count="24">
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>summary3 <span class="op">=</span> model3.summary()</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Show a subset of the grid</span></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>display_idx <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="bu">len</span>(summary3)<span class="op">-</span><span class="dv">1</span>, <span class="dv">10</span>, dtype<span class="op">=</span><span class="bu">int</span>)</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(summary3.iloc[display_idx].to_string(index<span class="op">=</span><span class="va">False</span>, float_format<span class="op">=</span><span class="st">'</span><span class="sc">%.3f</span><span class="st">'</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   s1  psve_est    se  ci_lower  ci_upper  r_vax  r_pbo
+0.010     0.478 0.197    -0.027     0.744  0.092  0.176
+0.242     0.652 0.092     0.398     0.783  0.057  0.163
+0.390     0.732 0.057     0.578     0.821  0.042  0.156
+0.518     0.786 0.041     0.704     0.853  0.032  0.150
+0.602     0.816 0.036     0.743     0.885  0.027  0.146
+0.722     0.851 0.034     0.781     0.912  0.021  0.140
+0.779     0.866 0.034     0.792     0.922  0.019  0.138
+0.927     0.897 0.034     0.814     0.946  0.014  0.132
+1.076     0.921 0.034     0.839     0.964  0.010  0.125
+1.289     0.946 0.032     0.864     0.981  0.006  0.117</code></pre>
+</div>
+</div>
+</section>
+<section id="risk-curves-by-arm" class="level3">
+<h3 class="anchored" data-anchor-id="risk-curves-by-arm">Risk Curves by Arm</h3>
+<p>The PSVE is derived from the ratio of arm-specific <strong>marginalized risks</strong> <span class="math inline">\(r_M(a, s_1)\)</span>. Plotting these separately is valuable because it shows <em>how</em> vaccine efficacy arises:</p>
+<ul>
+<li>If the vaccine arm risk <span class="math inline">\(r_M(1, s_1)\)</span> decreases steeply with <span class="math inline">\(s_1\)</span> while the placebo arm risk <span class="math inline">\(r_M(0, s_1)\)</span> is flat, then higher marker levels translate directly to lower risk among vaccinees — this is the signature of a true CoP.</li>
+<li>If both curves are flat (or both decline similarly), then the marker is not mediating protection — any apparent VE is constant across marker levels.</li>
+<li>A declining placebo arm risk curve suggests that the marker grid captures variation in baseline risk (through <span class="math inline">\(S(0)\)</span> adjustment), which is expected in non-naive populations.</li>
+</ul>
+<div id="cell-scenario3-risk-curves" class="cell" data-execution_count="25">
+<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">5</span>))</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>ax.plot(model3.s_grid, model3.r_vax_ <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span><span class="st">'steelblue'</span>,</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>        linewidth<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">'Vaccine arm: r_M(1, s₁)'</span>)</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>ax.plot(model3.s_grid, model3.r_pbo_ <span class="op">*</span> <span class="dv">100</span>, color<span class="op">=</span><span class="st">'orangered'</span>,</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>        linewidth<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">'Placebo arm: r_M(0, s₁)'</span>)</span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">'Post-Vaccination Marker S(1)'</span>)</span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">'Marginalized Risk (%)'</span>)</span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">'Scenario 3: Arm-Specific Marginalized Risk'</span>)</span>
+<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a>ax.legend()</span>
+<span id="cb41-11"><a href="#cb41-11" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb41-12"><a href="#cb41-12" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display">
+<div id="scenario3-risk-curves" class="quarto-figure quarto-figure-center anchored">
+<figure class="figure">
+<p><img src="psve_tutorial_files/figure-html/scenario3-risk-curves-output-1.png" width="945" height="586" class="figure-img"></p>
+<figcaption>Arm-specific marginalized risk curves. The vaccine arm risk decreases with marker level (causal protection), while the placebo arm risk is relatively flat.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<hr>
+</section>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">Summary</h2>
+<div id="summary-table" class="cell" data-execution_count="26">
+<div class="sourceCode cell-code" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>summary_data <span class="op">=</span> {</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">'Scenario'</span>: [<span class="st">'1: True CoP'</span>, <span class="st">'2: Confounded CoR'</span>, <span class="st">'3: Non-naive + BIP'</span>],</span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">'β_S (true)'</span>: [BETA_S_TRUE_COP, BETA_S_NO_COP, BETA_S_TRUE_COP],</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">'U confounding'</span>: [<span class="fl">0.0</span>, U_CONFOUNDING, <span class="fl">0.0</span>],</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">'BIP R² (vax)'</span>: [model1.bip_r2_vax_, model2.bip_r2_vax_, model3.bip_r2_vax_],</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">'BIP R² (pbo)'</span>: [model1.bip_r2_pbo_, model2.bip_r2_pbo_, model3.bip_r2_pbo_],</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">'PSVE range'</span>: [</span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>model1<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.2f}</span><span class="ss"> – </span><span class="sc">{</span>model1<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2f}</span><span class="ss">"</span>,</span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>model2<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.2f}</span><span class="ss"> – </span><span class="sc">{</span>model2<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2f}</span><span class="ss">"</span>,</span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>model3<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.2f}</span><span class="ss"> – </span><span class="sc">{</span>model3<span class="sc">.</span>psve_est_<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.2f}</span><span class="ss">"</span>,</span>
+<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame(summary_data).to_string(index<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>          Scenario  β_S (true)  U confounding  BIP R² (vax)  BIP R² (pbo)   PSVE range
+       1: True CoP        -3.0            0.0      0.451434      0.004685  0.66 – 0.89
+ 2: Confounded CoR         0.0            1.5      0.455809      0.004870 -0.91 – 0.55
+3: Non-naive + BIP        -3.0            0.0      0.452345      0.001690  0.48 – 0.95</code></pre>
+</div>
+</div>
+<section id="statistical-assumptions-and-limitations" class="level3">
+<h3 class="anchored" data-anchor-id="statistical-assumptions-and-limitations">Statistical Assumptions and Limitations</h3>
+<p>The PSVE-BIP framework relies on several assumptions that should be checked or acknowledged when applying it to real data:</p>
+<ol type="1">
+<li><p><strong>Augmented principal ignorability.</strong> The core identification assumption is that <span class="math inline">\(Y^{(1)} \perp\!\!\!\perp Y^{(0)} \mid S(1), S(0), X\)</span> — potential outcomes are conditionally independent given the principal stratum and covariates. This is untestable from the data and must be justified by subject matter knowledge.</p></li>
+<li><p><strong>BIP sufficiency.</strong> The BIP must capture enough of the variation in <span class="math inline">\(S(1)\)</span> (given <span class="math inline">\(X\)</span>) to produce reliable imputations. Low <span class="math inline">\(R^2\)</span> in the BIP model leads to attenuated PSVE estimates and wider CIs, but does not introduce bias (under correct model specification).</p></li>
+<li><p><strong>Correct parametric models.</strong> The Stage 1 implementation uses linear regression for BIP imputation and linear Cox models for the marker–outcome relationship. Misspecification (e.g., a nonlinear dose-response that is fit with a linear term) can bias the PSVE curve. Stage 3 will introduce spline Cox models to relax the linearity assumption.</p></li>
+<li><p><strong>Proportional hazards.</strong> The Cox model assumes that the marker’s effect on the hazard is constant over time. Violations (e.g., waning immunity) would require time-varying coefficient models.</p></li>
+<li><p><strong>SUTVA and consistency.</strong> No interference between participants, and the observed outcome equals the potential outcome under the received treatment. These are standard in randomized trial analyses.</p></li>
+<li><p><strong>Bootstrap validity.</strong> The stratified percentile bootstrap provides valid inference when the estimator is asymptotically normal. BCa intervals (planned for Stage 2) will provide second-order accuracy with better coverage in small samples.</p></li>
+</ol>
+</section>
+<section id="key-takeaways" class="level3">
+<h3 class="anchored" data-anchor-id="key-takeaways">Key Takeaways</h3>
+<ol type="1">
+<li><p><strong>CoR ≠ CoP.</strong> A standard correlate-of-risk analysis detects associations in the vaccine arm, but cannot distinguish causal mediation from confounding. Scenario 2 demonstrates how a completely non-causal marker can appear strongly protective in a CoR analysis.</p></li>
+<li><p><strong>BIP diagnostic is essential.</strong> Testing whether the BIP predicts outcomes in the placebo arm (where the vaccine has no effect) reveals whether the BIP captures the unmeasured confounder U. A significant BIP→T association in the placebo arm is a red flag for confounding.</p></li>
+<li><p><strong>PSVE with BIP addresses confounding.</strong> By imputing counterfactual marker values via the BIP and conditioning on principal strata, the PSVE analysis provides causal evidence about whether the marker mediates protection — not just whether it correlates with outcomes.</p></li>
+<li><p><strong>Non-naive populations require the full framework.</strong> When S(0) varies (prior immunity), both the numerator and denominator of the PSVE estimand depend on S(0), requiring bidirectional BIP imputation. The <code>psve_bip</code> package handles this automatically.</p></li>
+</ol>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

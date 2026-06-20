@@ -1,0 +1,901 @@
+---
+title: "PSVE-BIP Tutorial: Estimating Vaccine Efficacy Curves with Baseline Immunogenicity Predictors"
+author: "psve_bip package"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    fig-width: 8
+    fig-height: 5
+jupyter: python3
+---
+
+## Overview
+
+This tutorial demonstrates the `psve_bip` package through three scenarios that
+illustrate why standard correlate-of-risk (CoR) analysis can be misleading and
+how principal stratum vaccine efficacy (PSVE) analysis with a baseline
+immunogenicity predictor (BIP) addresses the problem.
+
+### What is PSVE?
+
+The **principal surrogate vaccine efficacy** (PSVE) curve quantifies how vaccine
+efficacy varies as a function of the post-vaccination immune response marker $S(1)$.
+The estimand is:
+
+$$\text{PSVE}(s_1) = 1 - \frac{P(Y^{a=1} = 1 \mid S(1) = s_1)}{P(Y^{a=0} = 1 \mid S(1) = s_1)}$$
+
+where $Y^{a}$ denotes the potential outcome under treatment $a$, and $S(1)$ is
+the potential post-vaccination marker value. This is a **causal** quantity: it
+conditions on the *principal stratum* defined by $S(1) = s_1$ — the subpopulation
+that would achieve marker level $s_1$ if vaccinated — regardless of actual
+treatment assignment.
+
+The fundamental challenge is that $S(1)$ is only observed in the vaccine arm,
+requiring imputation of $S(1)$ for placebo recipients using baseline predictors.
+
+### Why not just use a correlate of risk (CoR)?
+
+A standard CoR analysis fits a Cox model within the vaccine arm:
+$\lambda(t \mid S, X) = \lambda_0(t) \exp(\beta_S S + \beta_X X)$. A
+significant $\hat{\beta}_S < 0$ shows that higher marker is *associated* with
+lower risk. But this association could be driven by unmeasured confounders $U$
+that cause both higher immune response and lower risk independently of
+vaccination. The PSVE framework resolves this by comparing outcomes across
+treatment arms *within* the same principal stratum.
+
+### The BIP approach
+
+A **baseline immunogenicity predictor** (BIP) is a pre-randomization variable
+(or set of variables) that predicts the post-vaccination marker $S(1)$.
+Under the assumption that BIP captures sufficient information about the
+confounder structure, it can be used to impute counterfactual marker values
+and identify the PSVE curve.
+
+**Key assumptions:**
+
+1. **BIP predictiveness:** BIP must be a strong predictor of $S(1)$ given
+   baseline covariates $X$. The $R^2$ of the BIP regression is a diagnostic
+   for this.
+2. **Ignorability given BIP and X:** Conditional on $(BIP, X)$, the potential
+   outcomes $Y^{a}$ are independent of treatment assignment. This is satisfied
+   by randomization.
+3. **Augmented principal ignorability:** Conditional on $(S(1), S(0), X)$,
+   $Y^{a=1}$ is independent of $Y^{a=0}$. This is the core causal assumption
+   enabling cross-arm comparisons within principal strata.
+4. **No interference and consistency:** The standard causal assumptions — one
+   participant's treatment does not affect another's outcome, and the observed
+   outcome equals the potential outcome under the received treatment.
+
+**The three scenarios:**
+
+1. **True CoP (no confounding):** The marker causally mediates protection. CoR
+   and PSVE analyses agree.
+2. **Confounded CoR (not a CoP):** An unmeasured confounder U drives both the
+   marker and the outcome. The CoR analysis is misleading; the PSVE analysis
+   with a BIP correctly shows weaker evidence.
+3. **Non-naive population with BIP:** The full non-naive setting where S(0) varies
+   and the BIP is used to impute counterfactual marker values in both arms.
+
+## Setup and Parameters
+
+```{python}
+#| label: setup
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.special import expit
+from lifelines import CoxPHFitter, KaplanMeierFitter
+
+import sys, os
+sys.path.insert(0, os.path.abspath('..'))
+
+from psve_bip.trial_data import TrialData
+from psve_bip.psve_curve import PSVECurve
+from psve_bip.viz import plot_psve_curve, plot_bip_vs_marker, plot_bip_placebo_diagnostic
+
+plt.rcParams['figure.dpi'] = 120
+plt.rcParams['font.size'] = 11
+```
+
+### Simulation Parameters
+
+All key parameters are defined here for easy modification:
+
+```{python}
+#| label: params
+
+# ── Sample sizes ──
+N_VAX = 800          # vaccine arm
+N_PBO = 800          # placebo arm
+N_TOTAL = N_VAX + N_PBO
+
+# ── Study design ──
+T0 = 365.0           # endpoint time (days)
+TAU = 57.0           # marker measurement time (days)
+PHASE2_FRAC = 0.30   # fraction of vaccine non-cases with marker measured
+
+# ── Marker distribution ──
+DELTA_S = 0.4        # mean vaccine boost: E[S(1)] - E[S(0)]
+S0_ALPHA = 2.0       # Beta distribution shape for S(0)
+S0_BETA_PARAM = 5.0  # Beta distribution shape for S(0)
+
+# ── BIP quality ──
+BIP_R2 = 0.50        # R² of BIP for predicting S (moderate predictor)
+
+# ── Effect sizes ──
+BETA_S_TRUE_COP = -3.0    # Scenario 1: true causal S→T effect (strong)
+BETA_S_NO_COP = 0.0       # Scenario 2: no causal S→T effect
+U_CONFOUNDING = 1.5        # Scenario 2: strength of confounding through U
+
+# ── Placebo event rate ──
+EVENT_RATE_PBO = 0.12
+
+# ── Bootstrap ──
+N_BOOTSTRAP = 200    # bootstrap replicates (increase to 500+ for publication)
+N_JOBS = 1           # parallel jobs (-1 for all cores)
+SEED = 42
+```
+
+## Data Generating Process
+
+The simulation generates data from a structural causal model with these
+components:
+
+1. **Baseline covariates** $X_1, X_2 \sim N(0, 1)$: measured confounders
+   included in all models.
+2. **Unmeasured confounder** $U \sim N(0, \sigma_U)$: when $\sigma_U > 0$,
+   $U$ affects both the marker $S$ and the outcome $T$, creating confounding.
+3. **BIP** $= \sqrt{R^2} \cdot X_1 + 0.3 U + \epsilon$: a pre-randomization
+   variable that predicts $S(1)$, with controllable $R^2$.
+4. **Potential markers:** $S(0) \sim \text{Beta}(\alpha, \beta)$ and
+   $S(1) = S(0) + \Delta_S + 0.3 \cdot \text{BIP} + 0.2 U + \epsilon$.
+   The observed marker is $S(a_i)$ where $a_i$ is the assigned treatment.
+5. **Potential event times** from an exponential model:
+   - Vaccine arm: $\lambda^{(1)}(t) \propto \exp(\beta_S S(1) + \beta_X^T X + 0.3 U)$
+   - Placebo arm: $\lambda^{(0)}(t) \propto \exp(\beta_X^T X + 0.3 U)$
+   - Note: $S$ does **not** appear in the placebo hazard — this reflects that
+     the marker's protective effect is vaccine-mediated.
+6. **Two-phase sampling:** In the vaccine arm, all cases have markers measured
+   (phase 2), while non-cases are randomly subsampled at rate `PHASE2_FRAC`.
+   This is the case-cohort design commonly used in vaccine trials to reduce
+   assay costs.
+
+```{python}
+#| label: dgp-function
+
+def simulate_trial(
+    n_vax, n_pbo, t0, tau, delta_s, s0_alpha, s0_beta,
+    bip_r2, beta_s, u_magnitude, event_rate_pbo,
+    phase2_frac, seed, naive=False,
+):
+    """Simulate a vaccine trial with known ground truth.
+
+    Parameters
+    ----------
+    beta_s : float
+        Causal effect of S(1) on log-hazard in vaccine arm.
+        0 = no causal protection; negative = marker is protective.
+    u_magnitude : float
+        Strength of unmeasured confounder U on both S and T.
+        0 = no confounding.
+    naive : bool
+        If True, S(0) = 0 for all (naive population).
+    """
+    rng = np.random.default_rng(seed)
+    n = n_vax + n_pbo
+
+    # Baseline covariates
+    X1 = rng.normal(0, 1, n)
+    X2 = rng.normal(0, 1, n)
+
+    # Unmeasured confounder U
+    U = rng.normal(0, u_magnitude, n)
+
+    # BIP: combination of X, U, and noise
+    bip_signal = np.sqrt(bip_r2) * X1 + 0.3 * U
+    bip_noise = rng.normal(0, np.sqrt(max(0.01, 1 - bip_r2)), n)
+    BIP = bip_signal + bip_noise
+
+    # S(0): baseline marker
+    if naive:
+        S0 = np.zeros(n)
+    else:
+        S0 = rng.beta(s0_alpha, s0_beta, n)
+
+    # S(1): vaccine-boosted marker (BIP and U both contribute)
+    S1 = S0 + delta_s + 0.3 * BIP + 0.2 * U + rng.normal(0, 0.2, n)
+    S1 = np.clip(S1, 0.01, 1.5)
+
+    # Event times
+    beta_X = np.array([0.15, -0.1])
+    baseline_lh = np.log(-np.log(1 - event_rate_pbo))
+
+    # Vaccine arm: S(1) has causal effect beta_s on hazard
+    lh_vax = baseline_lh + beta_s * S1 + X1 * beta_X[0] + X2 * beta_X[1] + U * 0.3
+    T1 = rng.exponential(np.exp(-lh_vax) * t0)
+
+    # Placebo arm: S does NOT causally affect outcome
+    lh_pbo = baseline_lh + X1 * beta_X[0] + X2 * beta_X[1] + U * 0.3
+    T0 = rng.exponential(np.exp(-lh_pbo) * t0)
+
+    # Treatment assignment
+    arm = np.array([1]*n_vax + [0]*n_pbo)
+    rng.shuffle(arm)
+
+    T_obs = np.where(arm == 1, T1, T0)
+    S_obs = np.where(arm == 1, S1, S0)
+
+    # Right censoring
+    C = rng.uniform(tau, t0 * 2, n)
+    Y_obs = np.minimum(T_obs, C)
+    Delta = (T_obs <= C).astype(int)
+    Y_obs = np.maximum(Y_obs, tau)
+
+    # Two-phase sampling in vaccine arm
+    phase2 = np.ones(n, dtype=int)
+    vax_noncase = (arm == 1) & (Delta == 0)
+    phase2[vax_noncase & (rng.random(n) >= phase2_frac)] = 0
+    S_observed = S_obs.copy()
+    S_observed[(arm == 1) & (phase2 == 0)] = np.nan
+
+    df = pd.DataFrame({
+        'arm': arm, 'time': Y_obs, 'event': Delta,
+        'S': S_observed, 'phase2': phase2,
+        'BIP': BIP, 'X1': X1, 'X2': X2,
+        'S0_true': S0, 'S1_true': S1, 'U': U,
+    })
+    return df
+```
+
+---
+
+## Scenario 1: True Correlate of Protection
+
+The marker **causally mediates** vaccine-induced protection. Higher S(1) → lower
+hazard. There is no unmeasured confounding (U=0). Both CoR analysis and PSVE
+analysis should detect the dose-response relationship.
+
+### Simulate Data
+
+```{python}
+#| label: scenario1-simulate
+
+df1 = simulate_trial(
+    n_vax=N_VAX, n_pbo=N_PBO, t0=T0, tau=TAU,
+    delta_s=DELTA_S, s0_alpha=S0_ALPHA, s0_beta=S0_BETA_PARAM,
+    bip_r2=BIP_R2, beta_s=BETA_S_TRUE_COP, u_magnitude=0.0,
+    event_rate_pbo=EVENT_RATE_PBO, phase2_frac=PHASE2_FRAC,
+    seed=SEED, naive=False,
+)
+
+print(f"Vaccine arm: n={df1['arm'].sum()}, "
+      f"events={df1.loc[df1['arm']==1, 'event'].sum()}")
+print(f"Placebo arm: n={(df1['arm']==0).sum()}, "
+      f"events={df1.loc[df1['arm']==0, 'event'].sum()}")
+print(f"Phase-2 sampled (vax): "
+      f"{df1.loc[df1['arm']==1, 'phase2'].sum()}")
+```
+
+### Standard CoR Analysis (Vaccine Arm Only)
+
+A **correlate of risk** (CoR) analysis fits a Cox proportional hazards model
+within the vaccine arm only:
+
+$$\lambda(t \mid S, X) = \lambda_0(t) \exp(\beta_S S + \beta_{X_1} X_1 + \beta_{X_2} X_2)$$
+
+If $\hat{\beta}_S < 0$ is significant, $S$ is a CoR — higher marker levels are
+associated with lower hazard among vaccinees. However, this does **not** prove
+causation. The coefficient $\hat{\beta}_S$ reflects both causal protection and
+any confounding through $U$:
+
+```{python}
+#| label: scenario1-cor
+
+vax1 = df1[df1['arm'] == 1].dropna(subset=['S']).copy()
+
+cph1 = CoxPHFitter(penalizer=0.01)
+cph1.fit(
+    vax1[['S', 'X1', 'X2', 'time', 'event']],
+    duration_col='time', event_col='event',
+)
+print("── Scenario 1: CoR Analysis (Vaccine Arm Cox Model) ──")
+cph1.print_summary(columns=['coef', 'exp(coef)', 'p'])
+```
+
+```{python}
+#| label: scenario1-cor-plot
+
+fig, ax = plt.subplots(figsize=(7, 4))
+kmf = KaplanMeierFitter()
+s_median = vax1['S'].median()
+for label, mask in [('S < median', vax1['S'] < s_median),
+                    ('S ≥ median', vax1['S'] >= s_median)]:
+    subset = vax1[mask]
+    kmf.fit(subset['time'], subset['event'], label=label)
+    kmf.plot_survival_function(ax=ax)
+ax.set_title('Scenario 1: KM by Marker Level (Vaccine Arm)')
+ax.set_xlabel('Days')
+ax.set_ylabel('Survival Probability')
+plt.tight_layout()
+plt.show()
+```
+
+The CoR analysis correctly identifies a strong marker–outcome association.
+But is it a **correlate of protection**? To answer that, we need the PSVE analysis.
+
+### BIP Diagnostics
+
+Before running PSVE, we perform a critical diagnostic: testing whether the BIP
+predicts outcomes in the **placebo arm**. The logic is:
+
+- In the placebo arm, the vaccine has no effect, so any BIP→outcome association
+  must be driven by confounders.
+- If BIP is purely a predictor of vaccine-induced immune response (no $U$
+  captured), it should have no predictive power for placebo arm events.
+- If BIP→T is significant in the placebo arm, BIP partially captures $U$,
+  and the PSVE analysis should be interpreted with caution.
+
+This is analogous to a "negative control" or falsification test. We fit a Cox
+model in the placebo arm: $\lambda(t \mid BIP, X) = \lambda_0(t) \exp(\beta_{BIP} \cdot BIP + \beta_X^T X)$
+and test $H_0: \beta_{BIP} = 0$.
+
+```{python}
+#| label: scenario1-bip-diagnostic
+
+data1 = TrialData(
+    df=df1, arm_col='arm', time_col='time', event_col='event',
+    marker_col='S', phase2_col='phase2', bip_col='BIP',
+    covariate_cols=['X1', 'X2'], t0=T0, tau=TAU,
+)
+
+fig, results = plot_bip_placebo_diagnostic(data1)
+plt.tight_layout()
+plt.show()
+
+print(f"\nBIP → T in placebo arm:")
+print(f"  HR = {results['hr']:.3f} "
+      f"(95% CI: {results['ci_lower']:.3f}–{results['ci_upper']:.3f})")
+print(f"  p = {results['p_value']:.3f}")
+if results['p_value'] > 0.05:
+    print("  → BIP does NOT independently predict placebo outcome")
+    print("  → BIP is a treatment predictor (appropriate for PSVE)")
+else:
+    print("  → BIP independently predicts placebo outcome")
+    print("  → BIP partially captures U (consider as CVE covariate)")
+```
+
+```{python}
+#| label: scenario1-bip-scatter
+
+fig = plot_bip_vs_marker(data1)
+plt.tight_layout()
+plt.show()
+```
+
+### PSVE Analysis
+
+The `PSVECurve.fit()` method executes a multi-step pipeline. Understanding each
+step is important for interpreting the results and diagnostics:
+
+**Step 1 — IPS weights.** Inverse probability of sampling (IPS) weights correct
+for the two-phase case-cohort design. Within the vaccine arm, cases are sampled
+with probability 1 while non-cases are sampled at rate `PHASE2_FRAC`. The weight
+for each sampled participant is $w_i = 1/\hat{\pi}(W_i)$, where $\hat{\pi}(W_i)$
+is the stratum-specific sampling probability. This ensures that the weighted
+sample is representative of the full vaccine arm.
+
+**Step 2 — BIP imputation models.** Two weighted linear regression models are fit:
+
+- *Vaccine arm:* $E[S(1) \mid BIP, X] = \beta_0 + \beta_{BIP} \cdot BIP + \beta_X^T X$,
+  fit on phase-2 vaccine recipients with IPS weights. Used to predict $\hat{S}(1)$
+  for placebo recipients.
+- *Placebo arm:* $E[S(0) \mid BIP, X]$, fit on all placebo recipients (fully
+  observed). Used to predict $\hat{S}(0)$ for vaccine recipients.
+
+Ridge regression (`bip_regression_method='ridge'`) is used by default to handle
+collinearity between BIP and covariates. The log-transform option
+(`log_transform_marker=True`) fits the model on $\log(S + \epsilon)$ to handle
+right-skewed marker distributions. The $R^2$ of each model is reported as a
+diagnostic — low $R^2$ indicates imprecise counterfactual imputation and wider
+confidence intervals.
+
+**Step 3 — IPW Cox models.** Two Cox proportional hazards models are fit:
+
+- *Vaccine arm:* $\lambda(t \mid S(1), \hat{S}(0), X) = \lambda_0(t) \exp(\beta_{S(1)} S(1) + \beta_{\hat{S}(0)} \hat{S}(0) + \beta_X^T X)$,
+  fit on phase-2 vaccine recipients with IPS weights and robust variance.
+- *Placebo arm:* $\lambda(t \mid \hat{S}(1), S(0), X) = \lambda_0(t) \exp(\beta_{\hat{S}(1)} \hat{S}(1) + \beta_{S(0)} S(0) + \beta_X^T X)$,
+  fit on all placebo recipients.
+
+Including the imputed counterfactual marker ($\hat{S}(0)$ or $\hat{S}(1)$) as a
+covariate is key: it adjusts for baseline immunity differences across principal
+strata, analogous to conditioning on a confounder.
+
+**Step 4 — G-computation.** For each value $s_1$ in the marker grid, the
+marginalized risk is computed by averaging individual predicted risks over the
+covariate distribution:
+
+$$r_M(a, s_1) = \frac{1}{n} \sum_{i=1}^{n} [1 - \hat{S}(t_0 \mid S=s_1, X_i)]$$
+
+where $\hat{S}$ is the survival function from the fitted Cox model. This
+marginalizes over $X$ to produce a population-level risk curve.
+
+**Step 5 — PSVE.** The vaccine efficacy curve is:
+$\text{PSVE}(s_1) = 1 - r_M(1, s_1) / r_M(0, s_1)$
+
+**Step 6 — Bootstrap variance.** A stratified bootstrap (resampling within
+two-phase strata to preserve the case-cohort design) refits the entire pipeline
+$B$ times. Standard errors and percentile confidence intervals are computed from
+the bootstrap distribution.
+
+```{python}
+#| label: scenario1-psve
+
+model1 = PSVECurve(
+    data=data1,
+    n_bootstrap=N_BOOTSTRAP,
+    n_jobs=N_JOBS,
+    seed=SEED,
+    bip_regression_method='ridge',
+)
+model1.fit()
+
+print(f"BIP R² (vaccine arm): {model1.bip_r2_vax_:.3f}")
+print(f"BIP R² (placebo arm): {model1.bip_r2_pbo_:.3f}")
+print(f"Warnings captured: {model1.warning_collector_.count}")
+if model1.warning_collector_.count > 0:
+    print(model1.warning_collector_.summary().to_string(index=False))
+```
+
+```{python}
+#| label: scenario1-psve-plot
+#| fig-cap: "Scenario 1: PSVE curve showing vaccine efficacy as a function of the post-vaccination marker. Higher marker values correspond to greater protection."
+
+fig = model1.plot(title='Scenario 1: PSVE Curve (True CoP, No Confounding)')
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: scenario1-summary
+
+print(model1.summary().to_string(index=False, float_format='%.3f'))
+```
+
+**Interpretation:** The PSVE curve shows a clear dose-response: participants
+who would achieve higher marker levels under vaccination have greater vaccine
+efficacy. This is consistent with the true causal effect (β_S = -3.0).
+
+---
+
+## Scenario 2: Confounded CoR (Not a True CoP)
+
+Now we simulate a scenario where the marker has **no causal effect** on the
+outcome ($\beta_S = 0$). Instead, an unmeasured confounder $U$ drives both higher
+marker responses AND lower risk — creating a **spurious** CoR.
+
+The causal structure is:
+
+$$U \rightarrow S(1) \quad \text{and} \quad U \rightarrow T$$
+
+but there is no arrow $S(1) \rightarrow T$. In the vaccine arm Cox model,
+$\hat{\beta}_S$ is biased toward negative values because $S$ is a collider-free
+proxy for $U$: participants with high $U$ have both high $S$ (through the
+$U \rightarrow S$ path) and low hazard (through the $U \rightarrow T$ path).
+The Cox model attributes the $U$-driven risk reduction to $S$.
+
+This is the critical failure mode that motivates PSVE over CoR. A standard CoR
+analysis will incorrectly conclude the marker is protective, but it's actually
+just a proxy for $U$. The PSVE analysis, by comparing across arms within
+principal strata, breaks this confounding because the placebo arm hazard is also
+affected by $U$ — the ratio $r_M(1, s_1) / r_M(0, s_1)$ differences out $U$'s
+effect.
+
+### Simulate Data
+
+```{python}
+#| label: scenario2-simulate
+
+df2 = simulate_trial(
+    n_vax=N_VAX, n_pbo=N_PBO, t0=T0, tau=TAU,
+    delta_s=DELTA_S, s0_alpha=S0_ALPHA, s0_beta=S0_BETA_PARAM,
+    bip_r2=BIP_R2, beta_s=BETA_S_NO_COP, u_magnitude=U_CONFOUNDING,
+    event_rate_pbo=EVENT_RATE_PBO, phase2_frac=PHASE2_FRAC,
+    seed=SEED, naive=False,
+)
+
+print(f"Vaccine arm: n={df2['arm'].sum()}, "
+      f"events={df2.loc[df2['arm']==1, 'event'].sum()}")
+print(f"Placebo arm: n={(df2['arm']==0).sum()}, "
+      f"events={df2.loc[df2['arm']==0, 'event'].sum()}")
+```
+
+### Standard CoR Analysis — Misleading!
+
+```{python}
+#| label: scenario2-cor
+
+vax2 = df2[df2['arm'] == 1].dropna(subset=['S']).copy()
+
+cph2 = CoxPHFitter(penalizer=0.01)
+cph2.fit(
+    vax2[['S', 'X1', 'X2', 'time', 'event']],
+    duration_col='time', event_col='event',
+)
+print("── Scenario 2: CoR Analysis (MISLEADING — confounded) ──")
+cph2.print_summary(columns=['coef', 'exp(coef)', 'p'])
+```
+
+```{python}
+#| label: scenario2-cor-plot
+
+fig, ax = plt.subplots(figsize=(7, 4))
+kmf = KaplanMeierFitter()
+s_median = vax2['S'].median()
+for label, mask in [('S < median', vax2['S'] < s_median),
+                    ('S ≥ median', vax2['S'] >= s_median)]:
+    subset = vax2[mask]
+    kmf.fit(subset['time'], subset['event'], label=label)
+    kmf.plot_survival_function(ax=ax)
+ax.set_title('Scenario 2: KM by Marker Level (Vaccine Arm)\n'
+             '⚠ Confounded — NOT a true CoP')
+ax.set_xlabel('Days')
+ax.set_ylabel('Survival Probability')
+plt.tight_layout()
+plt.show()
+```
+
+The CoR analysis shows an apparent association (higher S → fewer events).
+But this is entirely driven by U, not by S itself.
+
+### BIP Diagnostic Reveals the Confounding
+
+```{python}
+#| label: scenario2-bip-diagnostic
+
+data2 = TrialData(
+    df=df2, arm_col='arm', time_col='time', event_col='event',
+    marker_col='S', phase2_col='phase2', bip_col='BIP',
+    covariate_cols=['X1', 'X2'], t0=T0, tau=TAU,
+)
+
+fig, results = plot_bip_placebo_diagnostic(data2)
+plt.tight_layout()
+plt.show()
+
+print(f"\nBIP → T in placebo arm:")
+print(f"  HR = {results['hr']:.3f} "
+      f"(95% CI: {results['ci_lower']:.3f}–{results['ci_upper']:.3f})")
+print(f"  p = {results['p_value']:.3f}")
+if results['p_value'] < 0.05:
+    print("  → BIP independently predicts placebo arm risk!")
+    print("  → BIP captures U (unmeasured confounder)")
+    print("  → CoR analysis may be confounded — interpret with caution")
+```
+
+### PSVE Analysis — Correctly Shows Weaker/No Effect
+
+```{python}
+#| label: scenario2-psve
+
+model2 = PSVECurve(
+    data=data2,
+    n_bootstrap=N_BOOTSTRAP,
+    n_jobs=N_JOBS,
+    seed=SEED,
+    bip_regression_method='ridge',
+)
+model2.fit()
+
+print(f"BIP R² (vaccine arm): {model2.bip_r2_vax_:.3f}")
+print(f"BIP R² (placebo arm): {model2.bip_r2_pbo_:.3f}")
+print(f"Warnings captured: {model2.warning_collector_.count}")
+if model2.warning_collector_.count > 0:
+    print(model2.warning_collector_.summary().to_string(index=False))
+```
+
+```{python}
+#| label: scenario2-psve-plot
+#| fig-cap: "Scenario 2: PSVE curve under confounding. The CI band includes zero across most of the marker range, correctly reflecting that S is not a true CoP."
+
+fig = model2.plot(
+    title='Scenario 2: PSVE Curve (Confounded CoR, NOT a CoP)'
+)
+plt.tight_layout()
+plt.show()
+```
+
+**Interpretation:** The PSVE curve is flatter and the confidence band
+typically includes zero, correctly reflecting that the marker does not
+causally mediate protection. Compare this with the misleading CoR analysis
+above that showed a strong apparent association.
+
+### Side-by-Side Comparison
+
+```{python}
+#| label: scenario-comparison
+#| fig-cap: "Comparison of PSVE curves: true CoP (left) vs confounded CoR (right). The confounded scenario shows a flatter curve with wider CIs."
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5), sharey=True)
+
+# Scenario 1
+s1 = model1.summary()
+ax1.plot(s1['s1'], s1['psve_est'] * 100, color='steelblue', linewidth=2)
+ax1.fill_between(s1['s1'], s1['ci_lower'] * 100, s1['ci_upper'] * 100,
+                  color='steelblue', alpha=0.2)
+ax1.axhline(0, color='grey', ls='--', lw=0.8)
+ax1.set_title('Scenario 1: True CoP\n(β_S = -3.0, U = 0)')
+ax1.set_xlabel('Post-Vaccination Marker S(1)')
+ax1.set_ylabel('Vaccine Efficacy (%)')
+
+# Scenario 2
+s2 = model2.summary()
+ax2.plot(s2['s1'], s2['psve_est'] * 100, color='orangered', linewidth=2)
+ax2.fill_between(s2['s1'], s2['ci_lower'] * 100, s2['ci_upper'] * 100,
+                  color='orangered', alpha=0.2)
+ax2.axhline(0, color='grey', ls='--', lw=0.8)
+ax2.set_title('Scenario 2: Confounded CoR\n(β_S = 0, U = 1.5)')
+ax2.set_xlabel('Post-Vaccination Marker S(1)')
+
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Scenario 3: Non-Naive Population with BIP
+
+In a non-naive population (e.g., TB, dengue, influenza re-vaccination),
+participants have prior immunity, so the placebo-arm marker $S(0)$ is **not**
+zero. This complicates the analysis because the PSVE estimand conditions on
+$S(1)$, but the *risk* in both arms depends on the joint distribution of
+$(S(1), S(0), X)$.
+
+Specifically, the vaccine arm risk at $S(1) = s_1$ is:
+
+$$P(Y^{a=1} = 1 \mid S(1) = s_1) = E_{S(0), X \mid S(1) = s_1}[\lambda^{(1)}(t_0 \mid S(1) = s_1, S(0), X)]$$
+
+and the placebo arm risk is:
+
+$$P(Y^{a=0} = 1 \mid S(1) = s_1) = E_{S(0), X \mid S(1) = s_1}[\lambda^{(0)}(t_0 \mid S(0), X)]$$
+
+This means we need:
+
+- **$\hat{S}(1)$ for placebo recipients** — to define which principal stratum
+  they belong to (what marker level they *would* achieve if vaccinated).
+- **$\hat{S}(0)$ for vaccine recipients** — to adjust the vaccine arm Cox model
+  for baseline immunity, since participants with high $S(0)$ may have different
+  risk profiles regardless of vaccination.
+
+Both imputations come from the BIP regression models (Step 2 in the pipeline).
+The imputed $\hat{S}(0)$ is included as a covariate in the vaccine arm Cox model,
+which adjusts for heterogeneity in baseline immunity across principal strata.
+Without this adjustment, the PSVE curve would confound the vaccine's effect with
+pre-existing immunity differences.
+
+```{python}
+#| label: scenario3-simulate
+
+df3 = simulate_trial(
+    n_vax=N_VAX, n_pbo=N_PBO, t0=T0, tau=TAU,
+    delta_s=DELTA_S, s0_alpha=S0_ALPHA, s0_beta=S0_BETA_PARAM,
+    bip_r2=BIP_R2, beta_s=BETA_S_TRUE_COP, u_magnitude=0.0,
+    event_rate_pbo=EVENT_RATE_PBO, phase2_frac=PHASE2_FRAC,
+    seed=SEED + 100, naive=False,
+)
+
+data3 = TrialData(
+    df=df3, arm_col='arm', time_col='time', event_col='event',
+    marker_col='S', phase2_col='phase2', bip_col='BIP',
+    covariate_cols=['X1', 'X2'], t0=T0, tau=TAU,
+)
+
+print(f"Vaccine arm: n={data3.n_vax}, events={data3.n_events_vax}")
+print(f"Placebo arm: n={data3.n_pbo}, events={data3.n_events_pbo}")
+print(f"Phase-2 (vax): {len(data3.phase2_sample)}")
+print(f"\nPlacebo S(0) distribution:")
+pbo_s = df3.loc[df3['arm']==0, 'S']
+print(f"  mean={pbo_s.mean():.3f}, sd={pbo_s.std():.3f}, "
+      f"range=[{pbo_s.min():.3f}, {pbo_s.max():.3f}]")
+```
+
+### S(0) Distribution in Placebo Arm
+
+In a non-naive population, the placebo arm has real marker variation
+reflecting prior immunity:
+
+```{python}
+#| label: scenario3-s0-dist
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+
+pbo3 = df3[df3['arm'] == 0]
+vax3 = df3[(df3['arm'] == 1) & (df3['phase2'] == 1)]
+
+ax1.hist(pbo3['S'], bins=30, density=True, alpha=0.6, color='grey',
+         edgecolor='white', label='Placebo S(0)')
+ax1.hist(vax3['S'].dropna(), bins=30, density=True, alpha=0.6,
+         color='steelblue', edgecolor='white', label='Vaccine S(1)')
+ax1.set_xlabel('Marker Value')
+ax1.set_ylabel('Density')
+ax1.set_title('Marker Distribution by Arm')
+ax1.legend()
+
+ax2.scatter(df3['BIP'], df3['S1_true'], alpha=0.15, s=5, color='steelblue',
+            label='True S(1)')
+ax2.scatter(df3['BIP'], df3['S0_true'], alpha=0.15, s=5, color='grey',
+            label='True S(0)')
+ax2.set_xlabel('BIP')
+ax2.set_ylabel('Marker')
+ax2.set_title('BIP vs True Marker Values')
+ax2.legend()
+
+plt.tight_layout()
+plt.show()
+```
+
+### BIP Diagnostic
+
+```{python}
+#| label: scenario3-bip-diagnostic
+
+fig, results3 = plot_bip_placebo_diagnostic(data3)
+plt.tight_layout()
+plt.show()
+print(f"\nBIP → T in placebo arm: HR={results3['hr']:.3f}, p={results3['p_value']:.3f}")
+```
+
+### PSVE Analysis
+
+```{python}
+#| label: scenario3-psve
+
+model3 = PSVECurve(
+    data=data3,
+    n_bootstrap=N_BOOTSTRAP,
+    n_jobs=N_JOBS,
+    seed=SEED,
+    bip_regression_method='ridge',
+)
+model3.fit()
+
+print(f"BIP R² (vaccine arm): {model3.bip_r2_vax_:.3f}")
+print(f"BIP R² (placebo arm): {model3.bip_r2_pbo_:.3f}")
+print(f"Warnings captured: {model3.warning_collector_.count}")
+if model3.warning_collector_.count > 0:
+    print(model3.warning_collector_.summary().to_string(index=False))
+```
+
+```{python}
+#| label: scenario3-psve-plot
+#| fig-cap: "Scenario 3: PSVE curve in a non-naive population. The BIP successfully imputes S(1) for placebo recipients, enabling estimation of VE as a function of the post-vaccination marker."
+
+fig = model3.plot(
+    title='Scenario 3: PSVE Curve (Non-Naive Population with BIP)'
+)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: scenario3-summary-table
+
+summary3 = model3.summary()
+# Show a subset of the grid
+display_idx = np.linspace(0, len(summary3)-1, 10, dtype=int)
+print(summary3.iloc[display_idx].to_string(index=False, float_format='%.3f'))
+```
+
+### Risk Curves by Arm
+
+The PSVE is derived from the ratio of arm-specific **marginalized risks**
+$r_M(a, s_1)$. Plotting these separately is valuable because it shows *how*
+vaccine efficacy arises:
+
+- If the vaccine arm risk $r_M(1, s_1)$ decreases steeply with $s_1$ while the
+  placebo arm risk $r_M(0, s_1)$ is flat, then higher marker levels translate
+  directly to lower risk among vaccinees — this is the signature of a true CoP.
+- If both curves are flat (or both decline similarly), then the marker is not
+  mediating protection — any apparent VE is constant across marker levels.
+- A declining placebo arm risk curve suggests that the marker grid captures
+  variation in baseline risk (through $S(0)$ adjustment), which is expected
+  in non-naive populations.
+
+```{python}
+#| label: scenario3-risk-curves
+#| fig-cap: "Arm-specific marginalized risk curves. The vaccine arm risk decreases with marker level (causal protection), while the placebo arm risk is relatively flat."
+
+fig, ax = plt.subplots(figsize=(8, 5))
+
+ax.plot(model3.s_grid, model3.r_vax_ * 100, color='steelblue',
+        linewidth=2, label='Vaccine arm: r_M(1, s₁)')
+ax.plot(model3.s_grid, model3.r_pbo_ * 100, color='orangered',
+        linewidth=2, label='Placebo arm: r_M(0, s₁)')
+ax.set_xlabel('Post-Vaccination Marker S(1)')
+ax.set_ylabel('Marginalized Risk (%)')
+ax.set_title('Scenario 3: Arm-Specific Marginalized Risk')
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Summary
+
+```{python}
+#| label: summary-table
+
+summary_data = {
+    'Scenario': ['1: True CoP', '2: Confounded CoR', '3: Non-naive + BIP'],
+    'β_S (true)': [BETA_S_TRUE_COP, BETA_S_NO_COP, BETA_S_TRUE_COP],
+    'U confounding': [0.0, U_CONFOUNDING, 0.0],
+    'BIP R² (vax)': [model1.bip_r2_vax_, model2.bip_r2_vax_, model3.bip_r2_vax_],
+    'BIP R² (pbo)': [model1.bip_r2_pbo_, model2.bip_r2_pbo_, model3.bip_r2_pbo_],
+    'PSVE range': [
+        f"{model1.psve_est_.min():.2f} – {model1.psve_est_.max():.2f}",
+        f"{model2.psve_est_.min():.2f} – {model2.psve_est_.max():.2f}",
+        f"{model3.psve_est_.min():.2f} – {model3.psve_est_.max():.2f}",
+    ],
+}
+print(pd.DataFrame(summary_data).to_string(index=False))
+```
+
+### Statistical Assumptions and Limitations
+
+The PSVE-BIP framework relies on several assumptions that should be checked or
+acknowledged when applying it to real data:
+
+1. **Augmented principal ignorability.** The core identification assumption is
+   that $Y^{(1)} \perp\!\!\!\perp Y^{(0)} \mid S(1), S(0), X$ — potential outcomes
+   are conditionally independent given the principal stratum and covariates.
+   This is untestable from the data and must be justified by subject matter
+   knowledge.
+
+2. **BIP sufficiency.** The BIP must capture enough of the variation in $S(1)$
+   (given $X$) to produce reliable imputations. Low $R^2$ in the BIP model leads
+   to attenuated PSVE estimates and wider CIs, but does not introduce bias
+   (under correct model specification).
+
+3. **Correct parametric models.** The Stage 1 implementation uses linear
+   regression for BIP imputation and linear Cox models for the marker–outcome
+   relationship. Misspecification (e.g., a nonlinear dose-response that is fit
+   with a linear term) can bias the PSVE curve. Stage 3 will introduce spline
+   Cox models to relax the linearity assumption.
+
+4. **Proportional hazards.** The Cox model assumes that the marker's effect on
+   the hazard is constant over time. Violations (e.g., waning immunity) would
+   require time-varying coefficient models.
+
+5. **SUTVA and consistency.** No interference between participants, and the
+   observed outcome equals the potential outcome under the received treatment.
+   These are standard in randomized trial analyses.
+
+6. **Bootstrap validity.** The stratified percentile bootstrap provides valid
+   inference when the estimator is asymptotically normal. BCa intervals
+   (planned for Stage 2) will provide second-order accuracy with better
+   coverage in small samples.
+
+### Key Takeaways
+
+1. **CoR ≠ CoP.** A standard correlate-of-risk analysis detects associations
+   in the vaccine arm, but cannot distinguish causal mediation from confounding.
+   Scenario 2 demonstrates how a completely non-causal marker can appear
+   strongly protective in a CoR analysis.
+
+2. **BIP diagnostic is essential.** Testing whether the BIP predicts outcomes
+   in the placebo arm (where the vaccine has no effect) reveals whether the BIP
+   captures the unmeasured confounder U. A significant BIP→T association in the
+   placebo arm is a red flag for confounding.
+
+3. **PSVE with BIP addresses confounding.** By imputing counterfactual marker
+   values via the BIP and conditioning on principal strata, the PSVE analysis
+   provides causal evidence about whether the marker mediates protection — not
+   just whether it correlates with outcomes.
+
+4. **Non-naive populations require the full framework.** When S(0) varies
+   (prior immunity), both the numerator and denominator of the PSVE estimand
+   depend on S(0), requiring bidirectional BIP imputation. The `psve_bip`
+   package handles this automatically.
